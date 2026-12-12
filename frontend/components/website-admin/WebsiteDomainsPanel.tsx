@@ -50,6 +50,8 @@ interface TenantDomainRecord {
   status: string;
   last_checked_at?: string | null;
   last_error?: string | null;
+  lifecycle_state?: string;
+  service_model?: string;
   dns_instructions?: {
     type: string;
     cname_target?: string;
@@ -57,6 +59,21 @@ interface TenantDomainRecord {
     txt_value?: string | null;
     summary?: string;
     records?: DnsInstructionRecord[];
+  };
+}
+
+interface TlsHealthSnapshot {
+  domain: string;
+  lifecycle_state: string;
+  tls?: {
+    ssl_status?: string;
+    tls_valid?: boolean;
+    subject_cn?: string | null;
+    issuer?: string | null;
+    not_after?: string | null;
+    days_remaining?: number | null;
+    expiring_soon?: boolean;
+    error?: string | null;
   };
 }
 
@@ -85,6 +102,7 @@ export default function WebsiteDomainsPanel({ websiteSlug }: { websiteSlug?: str
   const [includeWww, setIncludeWww] = useState(true);
   const [subdomainSlugInput, setSubdomainSlugInput] = useState(websiteSlug || "");
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const [tlsHealthById, setTlsHealthById] = useState<Record<string, TlsHealthSnapshot>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
@@ -193,7 +211,7 @@ export default function WebsiteDomainsPanel({ websiteSlug }: { websiteSlug?: str
     }
   }
 
-  async function runAction(id: string, action: "verify" | "check-ssl" | "primary" | "delete") {
+  async function runAction(id: string, action: "verify" | "check-ssl" | "primary" | "release" | "delete") {
     setFeedback(null);
     setBusyId(`${action}:${id}`);
     try {
@@ -230,6 +248,30 @@ export default function WebsiteDomainsPanel({ websiteSlug }: { websiteSlug?: str
       }
     } catch {
       setFeedback({ type: "err", text: "Network error during domain operation." });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function inspectTlsHealth(id: string) {
+    setFeedback(null);
+    setBusyId(`health:${id}`);
+    try {
+      const res = await fetchWithTenant(`/api/v1/domains/${id}/health`);
+      if (!res.ok) {
+        setFeedback({ type: "err", text: await extractError(res, "Unable to inspect live TLS certificate.") });
+        return;
+      }
+      const snap = (await res.json()) as TlsHealthSnapshot;
+      setTlsHealthById((prev) => ({ ...prev, [id]: snap }));
+      setFeedback({
+        type: snap.tls?.tls_valid ? "ok" : "err",
+        text: snap.tls?.tls_valid
+          ? `TLS active (${snap.tls?.issuer || "CA verified"}, ${snap.tls?.days_remaining ?? "?"}d remaining).`
+          : snap.tls?.error || `TLS check: ${snap.tls?.ssl_status || "pending"}`,
+      });
+    } catch {
+      setFeedback({ type: "err", text: "Network error inspecting TLS certificate." });
     } finally {
       setBusyId(null);
     }
@@ -514,10 +556,27 @@ export default function WebsiteDomainsPanel({ websiteSlug }: { websiteSlug?: str
                         {dom.domain_type === "platform_subdomain"
                           ? "Permanent Education OS Subdomain (always active)"
                           : `Custom Domain (${dom.verification_method})`}
+                        {dom.lifecycle_state ? ` • Lifecycle: ${dom.lifecycle_state}` : ""}
+                        {dom.service_model ? ` • Mode: ${dom.service_model.toUpperCase()}` : ""}
                         {dom.is_primary && dom.domain_type === "custom_domain"
                           ? " • Verified www/apex aliases redirect here canonically."
                           : ""}
                       </p>
+                      {tlsHealthById[dom.id]?.tls && (
+                        <div className="mt-1.5 inline-flex flex-wrap items-center gap-2 px-2.5 py-1 rounded-lg bg-white dark:bg-black/40 border border-gray-200 dark:border-white/10 text-[10px]">
+                          <span className={tlsHealthById[dom.id].tls?.tls_valid ? "text-emerald-600 font-bold" : "text-amber-600 font-bold"}>
+                            TLS {tlsHealthById[dom.id].tls?.tls_valid ? "VALID" : (tlsHealthById[dom.id].tls?.ssl_status || "PENDING").toUpperCase()}
+                          </span>
+                          {tlsHealthById[dom.id].tls?.issuer && (
+                            <span className="text-gray-500">Issuer: {tlsHealthById[dom.id].tls?.issuer}</span>
+                          )}
+                          {typeof tlsHealthById[dom.id].tls?.days_remaining === "number" && (
+                            <span className={tlsHealthById[dom.id].tls?.expiring_soon ? "text-red-600 font-bold" : "text-gray-600 dark:text-gray-300"}>
+                              {tlsHealthById[dom.id].tls?.days_remaining}d remaining
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -568,9 +627,27 @@ export default function WebsiteDomainsPanel({ websiteSlug }: { websiteSlug?: str
                         </button>
                       )}
 
+                      <button
+                        type="button"
+                        onClick={() => void inspectTlsHealth(dom.id)}
+                        disabled={busyId !== null}
+                        className="px-2.5 py-1.5 rounded-xl border border-gray-200 dark:border-white/15 font-semibold inline-flex items-center gap-1 hover:bg-white dark:hover:bg-white/5 disabled:opacity-50"
+                      >
+                        <ShieldCheck size={12} />
+                        <span>{busyId === `health:${dom.id}` ? "Checking..." : "TLS Health"}</span>
+                      </button>
+
                       {dom.domain_type === "custom_domain" && (
                         confirmRemoveId === dom.id ? (
                           <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void runAction(dom.id, "release")}
+                              disabled={busyId !== null}
+                              className="px-2.5 py-1.5 rounded-xl bg-amber-600 text-white font-semibold"
+                            >
+                              Release Safely
+                            </button>
                             <button
                               type="button"
                               onClick={() => void runAction(dom.id, "delete")}

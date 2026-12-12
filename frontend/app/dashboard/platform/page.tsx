@@ -26,6 +26,11 @@ import {
   Cloud,
   Mail,
   Activity,
+  Globe,
+  HardDrive,
+  RotateCcw,
+  FileDown,
+  Trash2,
 } from "lucide-react";
 import ResponsiveDialog from "@/components/ui/ResponsiveDialog";
 
@@ -70,16 +75,72 @@ interface PaymentClaim {
   review_notes: string | null;
 }
 
+interface WebsiteRegistryEntry {
+  tenant_id: string;
+  school_name: string;
+  institution_type: string;
+  lifecycle_status: string;
+  is_active: boolean;
+  deleted_at: string | null;
+  website: {
+    slug: string | null;
+    is_published: boolean;
+    workflow_status: string;
+    revision_number: number;
+    published_at: string | null;
+    pending_sync_events: number;
+  };
+  domains: {
+    id: string;
+    domain: string;
+    domain_type: string;
+    is_primary: boolean;
+    ssl_status: string;
+    status: string;
+    lifecycle_state: string;
+  }[];
+  storage: {
+    asset_count: number;
+    total_bytes: number;
+    r2_configured: boolean;
+  };
+}
+
+interface WebsiteObservabilityPayload {
+  database: { healthy: boolean; latency_ms: number };
+  websites: { published_count: number };
+  domains: {
+    total: number;
+    ssl_active: number;
+    ssl_expiring: number;
+    misconfigured: number;
+    pending_verification: number;
+  };
+  storage: {
+    provider: string;
+    r2_configured: boolean;
+    active_assets: number;
+    soft_deleted_assets: number;
+    active_bytes: number;
+    local_assets: number;
+    r2_assets: number;
+  };
+  sync_outbox: { failed: number; dead_letter: number };
+  alerts: { severity: string; code: string; message: string }[];
+}
+
 export default function PlatformOperationsPage() {
   const router = useRouter();
   const { language } = useLanguage();
 
   const [authorized, setAuthorized] = useState(false);
-  const [activeTab, setActiveTab] = useState<"tenants" | "payments" | "system">("tenants");
+  const [activeTab, setActiveTab] = useState<"tenants" | "websites" | "payments" | "observability" | "system">("tenants");
   const [stats, setStats] = useState<PlatformStats | null>(null);
   const [systemHealth, setSystemHealth] = useState<any>(null);
   const [tenants, setTenants] = useState<TenantItem[]>([]);
   const [payments, setPayments] = useState<PaymentClaim[]>([]);
+  const [websiteRegistry, setWebsiteRegistry] = useState<WebsiteRegistryEntry[]>([]);
+  const [websiteObs, setWebsiteObs] = useState<WebsiteObservabilityPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -105,11 +166,13 @@ export default function PlatformOperationsPage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [statsRes, dirRes, pmtRes, healthRes] = await Promise.all([
+      const [statsRes, dirRes, pmtRes, healthRes, regRes, obsRes] = await Promise.all([
         safeFetch<PlatformStats>("/api/v1/tenants/overview/stats"),
         safeFetch<TenantItem[]>("/api/v1/tenants/directory"),
         safeFetch<{ payments: PaymentClaim[] }>("/api/v1/billing/admin/payments"),
         safeFetch<any>("/api/v1/health"),
+        safeFetch<{ institutions: WebsiteRegistryEntry[] }>("/api/v1/tenants/website-registry"),
+        safeFetch<WebsiteObservabilityPayload>("/api/v1/tenants/observability/websites"),
       ]);
 
       if (statsRes.data) {
@@ -123,6 +186,12 @@ export default function PlatformOperationsPage() {
       }
       if (healthRes.data) {
         setSystemHealth(healthRes.data);
+      }
+      if (regRes.data && Array.isArray(regRes.data.institutions)) {
+        setWebsiteRegistry(regRes.data.institutions);
+      }
+      if (obsRes.data) {
+        setWebsiteObs(obsRes.data);
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to load platform data";
@@ -174,6 +243,102 @@ export default function PlatformOperationsPage() {
       } else {
         const err = await res.json().catch(() => ({}));
         setErrorMsg(err.detail || "Failed to activate tenant");
+      }
+    } finally {
+      setTenantActionLoading(null);
+    }
+  };
+
+  const handleLifecycleTransition = async (tenantId: string, targetState: string) => {
+    if (!confirm(`Transition tenant lifecycle to ${targetState}? Existing website data & domains remain protected unless explicitly deleted.`)) {
+      return;
+    }
+    setTenantActionLoading(tenantId);
+    setErrorMsg(null);
+    try {
+      const endpoint =
+        targetState === "RESTORED"
+          ? `/api/v1/tenants/${tenantId}/restore`
+          : `/api/v1/tenants/${tenantId}/lifecycle`;
+      const res = await fetchWithTenant(endpoint, {
+        method: "POST",
+        ...(targetState === "RESTORED"
+          ? {}
+          : { body: JSON.stringify({ target_state: targetState, grace_days: 90 }) }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setSuccessMsg(body?.message || `Tenant transitioned to ${targetState}.`);
+        fetchPlatformData();
+      } else {
+        setErrorMsg(body?.detail || `Failed lifecycle transition to ${targetState}`);
+      }
+    } finally {
+      setTenantActionLoading(null);
+    }
+  };
+
+  const handleExportTenantBundle = async (tenantId: string, scope: "all" | "website") => {
+    setTenantActionLoading(tenantId);
+    setErrorMsg(null);
+    try {
+      const res = await fetchWithTenant(`/api/v1/tenants/${tenantId}/export?scope=${scope}`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setErrorMsg(err.detail || "Tenant export failed.");
+        return;
+      }
+      const data = await res.json();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `educationos-export-${scope}-${tenantId.slice(0, 8)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setSuccessMsg(`Exported portable ${scope} archive.`);
+    } finally {
+      setTenantActionLoading(null);
+    }
+  };
+
+  const handleInvalidateTenantCache = async (tenantId: string) => {
+    setTenantActionLoading(tenantId);
+    try {
+      const res = await fetchWithTenant(`/api/v1/tenants/${tenantId}/cache/invalidate`, { method: "POST" });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setSuccessMsg(`Cache invalidated for tenant (version v${d.cache_version ?? "?"}).`);
+        fetchPlatformData();
+      } else {
+        setErrorMsg(d.detail || "Cache flush failed.");
+      }
+    } finally {
+      setTenantActionLoading(null);
+    }
+  };
+
+  const handleDeleteWebsiteOnly = async (tenantId: string, schoolName: string) => {
+    if (
+      !confirm(
+        `Delete ONLY website configuration for "${schoolName}"? Core student, guardian, fee, and academic records will NOT be removed.`
+      )
+    ) {
+      return;
+    }
+    setTenantActionLoading(tenantId);
+    try {
+      const res = await fetchWithTenant(`/api/v1/tenants/${tenantId}/website?confirmed=true`, {
+        method: "DELETE",
+      });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setSuccessMsg(d.message || "Tenant website permanently deleted (ERP core preserved).");
+        fetchPlatformData();
+      } else {
+        setErrorMsg(d.detail || "Website deletion failed.");
       }
     } finally {
       setTenantActionLoading(null);
@@ -398,6 +563,21 @@ export default function PlatformOperationsPage() {
         </button>
 
         <button
+          onClick={() => setActiveTab("websites")}
+          className={`pb-3 relative transition flex items-center gap-2 ${
+            activeTab === "websites"
+              ? "text-blue-600 dark:text-blue-400 font-bold"
+              : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+          }`}
+        >
+          <Globe className="h-4 w-4" />
+          Website & Domain Registry ({websiteRegistry.length})
+          {activeTab === "websites" && (
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400" />
+          )}
+        </button>
+
+        <button
           onClick={() => setActiveTab("payments")}
           className={`pb-3 relative transition flex items-center gap-2 ${
             activeTab === "payments"
@@ -411,6 +591,24 @@ export default function PlatformOperationsPage() {
             <span className="h-2 w-2 rounded-full bg-purple-500" />
           )}
           {activeTab === "payments" && (
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400" />
+          )}
+        </button>
+
+        <button
+          onClick={() => setActiveTab("observability")}
+          className={`pb-3 relative transition flex items-center gap-2 ${
+            activeTab === "observability"
+              ? "text-blue-600 dark:text-blue-400 font-bold"
+              : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+          }`}
+        >
+          <HardDrive className="h-4 w-4" />
+          Hosting, SSL & Storage
+          {(websiteObs?.alerts?.length || 0) > 0 && (
+            <span className="h-2 w-2 rounded-full bg-amber-500" />
+          )}
+          {activeTab === "observability" && (
             <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400" />
           )}
         </button>
@@ -545,6 +743,184 @@ export default function PlatformOperationsPage() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: WEBSITE & DOMAIN CONTROL PLANE REGISTRY */}
+      {activeTab === "websites" && (
+        <div className="space-y-4">
+          <div className="overflow-x-auto rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xs">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-gray-50 dark:bg-gray-800/50 uppercase tracking-wider text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-800">
+                <tr>
+                  <th className="px-4 py-3 font-bold">Institution / Type</th>
+                  <th className="px-4 py-3 font-bold">Website Status</th>
+                  <th className="px-4 py-3 font-bold">Domains & SSL</th>
+                  <th className="px-4 py-3 font-bold">Storage</th>
+                  <th className="px-4 py-3 font-bold">Lifecycle & Recovery</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                {websiteRegistry.map((row) => {
+                  const busy = tenantActionLoading === row.tenant_id;
+                  const sizeMb = (row.storage.total_bytes / (1024 * 1024)).toFixed(2);
+                  return (
+                    <tr key={row.tenant_id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30">
+                      <td className="px-4 py-3.5 align-top">
+                        <div className="font-bold text-gray-900 dark:text-white">{row.school_name}</div>
+                        <div className="text-[11px] text-gray-500 mt-0.5">
+                          {row.institution_type} · {row.lifecycle_status}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 align-top">
+                        <div className="font-mono font-semibold text-gray-800 dark:text-gray-200">
+                          /{row.website.slug || "unconfigured"}
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              row.website.is_published
+                                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
+                                : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                            }`}
+                          >
+                            {row.website.workflow_status} · Rev #{row.website.revision_number}
+                          </span>
+                          {row.website.pending_sync_events > 0 && (
+                            <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">
+                              {row.website.pending_sync_events} pending sync
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 align-top space-y-1">
+                        {row.domains.length === 0 ? (
+                          <span className="text-gray-400">No mapped hostnames</span>
+                        ) : (
+                          row.domains.map((d) => (
+                            <div key={d.id} className="flex items-center gap-1.5 font-mono text-[11px]">
+                              <span>{d.domain}</span>
+                              {d.is_primary && (
+                                <span className="px-1.5 py-0.2 rounded bg-blue-100 text-blue-700 text-[9px] font-bold">
+                                  PRIMARY
+                                </span>
+                              )}
+                              <span className="text-gray-400">({d.lifecycle_state})</span>
+                            </div>
+                          ))
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 align-top">
+                        <div className="font-semibold">{row.storage.asset_count} assets</div>
+                        <div className="text-[11px] text-gray-500">
+                          {sizeMb} MB · {row.storage.r2_configured ? "R2" : "LOCAL"}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 align-top">
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleInvalidateTenantCache(row.tenant_id)}
+                            className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 font-semibold"
+                          >
+                            Flush Cache
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleExportTenantBundle(row.tenant_id, "all")}
+                            className="px-2.5 py-1 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 font-semibold inline-flex items-center gap-1"
+                          >
+                            <FileDown className="h-3 w-3" /> Export
+                          </button>
+                          {row.is_active ? (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleLifecycleTransition(row.tenant_id, "ARCHIVED")}
+                              className="px-2.5 py-1 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 font-semibold"
+                            >
+                              Archive
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleLifecycleTransition(row.tenant_id, "RESTORED")}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold inline-flex items-center gap-1"
+                            >
+                              <RotateCcw className="h-3 w-3" /> Restore
+                            </button>
+                          )}
+                          {row.website.slug && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleDeleteWebsiteOnly(row.tenant_id, row.school_name)}
+                              className="px-2.5 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 font-semibold inline-flex items-center gap-1"
+                            >
+                              <Trash2 className="h-3 w-3" /> Delete Site
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: OBSERVABILITY, SSL & PERSISTENT STORAGE TELEMETRY */}
+      {activeTab === "observability" && websiteObs && (
+        <div className="space-y-4">
+          {websiteObs.alerts.length > 0 && (
+            <div className="space-y-2">
+              {websiteObs.alerts.map((al) => (
+                <div
+                  key={al.code}
+                  className={`p-3.5 rounded-xl border text-xs flex items-center gap-2.5 ${
+                    al.severity === "critical"
+                      ? "bg-red-50 border-red-200 text-red-800 dark:bg-red-950/30 dark:border-red-800 dark:text-red-300"
+                      : "bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/30 dark:border-amber-800 dark:text-amber-300"
+                  }`}
+                >
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span className="font-mono font-bold">[{al.code}]</span>
+                  <span>{al.message}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div className="p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-2">
+              <div className="font-bold text-sm">Domains & TLS Certificates</div>
+              <div className="flex justify-between"><span className="text-gray-500">Total Domains</span><span className="font-bold">{websiteObs.domains.total}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">SSL Active</span><span className="font-bold text-emerald-600">{websiteObs.domains.ssl_active}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">SSL Expiring (&le;21d)</span><span className="font-bold text-amber-600">{websiteObs.domains.ssl_expiring}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">Misconfigured</span><span className="font-bold text-red-600">{websiteObs.domains.misconfigured}</span></div>
+            </div>
+
+            <div className="p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-2">
+              <div className="font-bold text-sm">Object Storage Fleet</div>
+              <div className="flex justify-between"><span className="text-gray-500">Active Provider</span><span className="font-bold uppercase">{websiteObs.storage.provider}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">R2 Persistent Assets</span><span className="font-bold text-emerald-600">{websiteObs.storage.r2_assets}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">Local Ephemeral Assets</span><span className="font-bold text-amber-600">{websiteObs.storage.local_assets}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">Active Footprint</span><span className="font-bold">{(websiteObs.storage.active_bytes / (1024 * 1024)).toFixed(2)} MB</span></div>
+            </div>
+
+            <div className="p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-2">
+              <div className="font-bold text-sm">Platform Hosting & Sync</div>
+              <div className="flex justify-between"><span className="text-gray-500">DB Connectivity</span><span className="font-bold text-emerald-600">{websiteObs.database.healthy ? "CONNECTED" : "ERROR"} ({websiteObs.database.latency_ms}ms)</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">Published Websites</span><span className="font-bold">{websiteObs.websites.published_count}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">Failed Sync Events</span><span className="font-bold">{websiteObs.sync_outbox.failed}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">Dead-Letter Syncs</span><span className="font-bold text-red-600">{websiteObs.sync_outbox.dead_letter}</span></div>
+            </div>
           </div>
         </div>
       )}

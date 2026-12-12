@@ -239,7 +239,7 @@ export function evaluateDomainRoutingDecision(
   if (
     resolved.website_slug &&
     resolved.website_published &&
-    (pathname === "/sitemap.xml" || pathname === "/robots.txt")
+    (pathname === "/sitemap.xml" || pathname === "/robots.txt" || pathname === "/manifest.webmanifest")
   ) {
     return {
       action: "rewrite_site",

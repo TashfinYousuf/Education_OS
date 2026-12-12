@@ -1,5 +1,12 @@
 // frontend/lib/website-api.ts
+import * as React from "react";
 import { resolveApiUrl } from "./api-client.ts";
+
+// React.cache deduplicates SSR fetches per request inside Next.js Server Components
+// while gracefully falling back when this module is executed directly under Node test runners.
+const maybeReactCache = (React as { cache?: <T extends (...args: never[]) => unknown>(fn: T) => T }).cache;
+const requestCache = <T extends (...args: any[]) => any>(fn: T): T =>
+  typeof maybeReactCache === "function" ? maybeReactCache(fn) : fn;
 
 export interface PublicNoticeItem {
   id: string;
@@ -455,7 +462,7 @@ export async function fetchPublicBootstrapForMetadata(
   }
 }
 
-export async function fetchPublicBootstrap(
+export const fetchPublicBootstrap = requestCache(async function fetchPublicBootstrap(
   slug: string,
   previewToken?: string | null
 ): Promise<PublicSiteBootstrap | null> {
@@ -464,9 +471,9 @@ export async function fetchPublicBootstrap(
   return fetchPublicJson<PublicSiteBootstrap>(
     `/api/v1/public/site/bootstrap?${params.toString()}`
   );
-}
+});
 
-export async function fetchPublicNotices(
+export const fetchPublicNotices = requestCache(async function fetchPublicNotices(
   slug: string,
   category?: string,
   q?: string,
@@ -477,9 +484,9 @@ export async function fetchPublicNotices(
   if (q && q.trim()) params.set("q", q.trim());
   if (previewToken) params.set("preview_token", previewToken);
   return fetchPublicJson(`/api/v1/public/site/notices?${params.toString()}`);
-}
+});
 
-export async function fetchPublicAcademics(
+export const fetchPublicAcademics = requestCache(async function fetchPublicAcademics(
   slug: string,
   previewToken?: string | null
 ): Promise<PublicAcademicsData | null> {
@@ -488,9 +495,9 @@ export async function fetchPublicAcademics(
   return fetchPublicJson<PublicAcademicsData>(
     `/api/v1/public/site/academics?${params.toString()}`
   );
-}
+});
 
-export async function fetchPublicGallery(
+export const fetchPublicGallery = requestCache(async function fetchPublicGallery(
   slug: string,
   category?: string,
   previewToken?: string | null
@@ -499,27 +506,27 @@ export async function fetchPublicGallery(
   if (category && category !== "ALL") params.set("category", category);
   if (previewToken) params.set("preview_token", previewToken);
   return fetchPublicJson(`/api/v1/public/site/gallery?${params.toString()}`);
-}
+});
 
-export async function fetchPublicTeachers(
+export const fetchPublicTeachers = requestCache(async function fetchPublicTeachers(
   slug: string,
   previewToken?: string | null
 ): Promise<{ teachers: PublicTeacherProfile[] } | null> {
   const params = new URLSearchParams({ slug });
   if (previewToken) params.set("preview_token", previewToken);
   return fetchPublicJson(`/api/v1/public/site/teachers?${params.toString()}`);
-}
+});
 
-export async function fetchPublicFees(
+export const fetchPublicFees = requestCache(async function fetchPublicFees(
   slug: string,
   previewToken?: string | null
 ): Promise<{ admission_sections: Record<string, any>; fees: PublicFeeStructure[] } | null> {
   const params = new URLSearchParams({ slug });
   if (previewToken) params.set("preview_token", previewToken);
   return fetchPublicJson(`/api/v1/public/site/fees?${params.toString()}`);
-}
+});
 
-export async function fetchPublicEvents(
+export const fetchPublicEvents = requestCache(async function fetchPublicEvents(
   slug: string,
   category?: string,
   previewToken?: string | null
@@ -528,9 +535,9 @@ export async function fetchPublicEvents(
   if (category && category !== "ALL") params.set("category", category);
   if (previewToken) params.set("preview_token", previewToken);
   return fetchPublicJson(`/api/v1/public/site/events?${params.toString()}`);
-}
+});
 
-export async function fetchPublicExams(
+export const fetchPublicExams = requestCache(async function fetchPublicExams(
   slug: string,
   className?: string,
   term?: string,
@@ -541,9 +548,9 @@ export async function fetchPublicExams(
   if (term && term !== "ALL") params.set("term", term);
   if (previewToken) params.set("preview_token", previewToken);
   return fetchPublicJson(`/api/v1/public/site/exams?${params.toString()}`);
-}
+});
 
-export async function fetchPublicMarksDistribution(
+export const fetchPublicMarksDistribution = requestCache(async function fetchPublicMarksDistribution(
   slug: string,
   className?: string,
   previewToken?: string | null
@@ -552,9 +559,9 @@ export async function fetchPublicMarksDistribution(
   if (className && className !== "ALL") params.set("class_name", className);
   if (previewToken) params.set("preview_token", previewToken);
   return fetchPublicJson(`/api/v1/public/site/marks-distribution?${params.toString()}`);
-}
+});
 
-export async function fetchPublicLeadership(
+export const fetchPublicLeadership = requestCache(async function fetchPublicLeadership(
   slug: string,
   category?: string,
   previewToken?: string | null
@@ -563,4 +570,4 @@ export async function fetchPublicLeadership(
   if (category && category !== "ALL") params.set("category", category);
   if (previewToken) params.set("preview_token", previewToken);
   return fetchPublicJson(`/api/v1/public/site/leadership?${params.toString()}`);
-}
+});

@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   reactStrictMode: true,
   poweredByHeader: false,
+  htmlLimitedBots: /.*/,
   async redirects() {
     return [
       { source: "/platform", destination: "/features", permanent: false },

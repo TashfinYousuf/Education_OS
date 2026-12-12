@@ -26,6 +26,7 @@ import {
   Send,
   Share2,
   ShieldCheck,
+  Trash2,
   Upload,
   UserCheck,
   Users,
@@ -95,6 +96,8 @@ export default function UnifiedWebsiteAdminPage() {
   const [schoolEvents, setSchoolEvents] = useState<any[]>([]);
   const [leadership, setLeadership] = useState<any[]>([]);
   const [domainsList, setDomainsList] = useState<any[]>([]);
+  const [mediaUsage, setMediaUsage] = useState<any | null>(null);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
 
   // Content & Theme Editor state
@@ -151,13 +154,15 @@ export default function UnifiedWebsiteAdminPage() {
         evRes,
         ldrRes,
         domRes,
+        usageRes,
+        auditRes,
       ] = await Promise.all([
         fetchWithTenant("/api/v1/website/admin/config"),
         fetchWithTenant("/api/v1/website/admin/revisions"),
         fetchWithTenant("/api/v1/website/admin/notices"),
         fetchWithTenant("/api/v1/website/admin/leads"),
         fetchWithTenant("/api/v1/website/admin/gallery/albums"),
-        fetchWithTenant("/api/v1/website/admin/media"),
+        fetchWithTenant("/api/v1/website/admin/media?include_deleted=true"),
         fetchWithTenant("/api/v1/website/admin/teachers"),
         fetchWithTenant("/api/v1/website/admin/sync-health"),
         fetchWithTenant("/api/v1/website/admin/fees"),
@@ -166,6 +171,8 @@ export default function UnifiedWebsiteAdminPage() {
         fetchWithTenant("/api/v1/website/admin/events"),
         fetchWithTenant("/api/v1/website/admin/leadership"),
         fetchWithTenant("/api/v1/domains"),
+        fetchWithTenant("/api/v1/website/admin/media/usage"),
+        fetchWithTenant("/api/v1/website/admin/audit-logs?limit=25"),
       ]);
 
       if (cfgRes.ok) {
@@ -209,6 +216,8 @@ export default function UnifiedWebsiteAdminPage() {
       if (evRes.ok) setSchoolEvents((await evRes.json()).events || []);
       if (ldrRes.ok) setLeadership((await ldrRes.json()).members || []);
       if (domRes.ok) setDomainsList((await domRes.json()).domains || []);
+      if (usageRes.ok) setMediaUsage(await usageRes.json());
+      if (auditRes.ok) setAuditLogs((await auditRes.json()).logs || []);
     } catch {
       notify("err", "Unable to load website management data.");
     } finally {
@@ -418,7 +427,10 @@ export default function UnifiedWebsiteAdminPage() {
     }
   }
 
-  async function setBrandMediaAsset(field: "logo_url" | "hero_image_url", publicUrl: string) {
+  async function setBrandMediaAsset(
+    field: "logo_url" | "hero_image_url" | "favicon_url" | "apple_touch_icon_url",
+    publicUrl: string
+  ) {
     setBusy(true);
     try {
       const nextBrand = { ...brandForm, [field]: publicUrl };
@@ -431,7 +443,13 @@ export default function UnifiedWebsiteAdminPage() {
       });
       if (!res.ok) throw new Error("Failed to save media to brand settings.");
       setBrandForm(nextBrand);
-      notify("ok", `${field === "logo_url" ? "School Logo" : "Hero Banner"} updated in draft. Publish from Overview to go live.`);
+      const labelMap: Record<string, string> = {
+        logo_url: "School Logo",
+        hero_image_url: "Hero Banner",
+        favicon_url: "Favicon",
+        apple_touch_icon_url: "Apple Touch Icon",
+      };
+      notify("ok", `${labelMap[field] || field} updated in draft. Publish from Overview to go live.`);
       await loadAll();
     } catch (err: any) {
       notify("err", err?.message || "Update failed.");
@@ -568,6 +586,67 @@ export default function UnifiedWebsiteAdminPage() {
       await loadAll();
     } catch (err: any) {
       notify("err", err?.message || "Reconciliation failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function softDeleteAsset(assetId: string) {
+    setBusy(true);
+    try {
+      const res = await fetchWithTenant(`/api/v1/website/admin/media/${assetId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Could not move asset to trash.");
+      notify("ok", "Media asset soft-deleted cleanly (recoverable via Restore).");
+      await loadAll();
+    } catch (err: any) {
+      notify("err", err?.message || "Delete failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restoreAsset(assetId: string) {
+    setBusy(true);
+    try {
+      const res = await fetchWithTenant(`/api/v1/website/admin/media/${assetId}/restore`, { method: "POST" });
+      if (!res.ok) throw new Error("Restore failed.");
+      notify("ok", "Media asset restored.");
+      await loadAll();
+    } catch (err: any) {
+      notify("err", err?.message || "Restore failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reconcileOrphanMedia() {
+    setBusy(true);
+    try {
+      const res = await fetchWithTenant("/api/v1/website/admin/media/reconcile?dry_run=true", { method: "POST" });
+      if (!res.ok) throw new Error("Orphan check failed.");
+      const d = await res.json();
+      notify(
+        "ok",
+        `Storage audit: ${d.unreferenced_assets ?? 0} unreferenced media assets flagged (dry run).`
+      );
+      await loadAll();
+    } catch (err: any) {
+      notify("err", err?.message || "Orphan check failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function invalidateWebsiteCache() {
+    setBusy(true);
+    try {
+      const res = await fetchWithTenant("/api/v1/website/admin/cache/invalidate", { method: "POST" });
+      if (!res.ok) throw new Error("Cache flush failed.");
+      const d = await res.json();
+      notify("ok", `Published site cache invalidated (Cache v${d.cache_version}).`);
+      await loadAll();
+    } catch (err: any) {
+      notify("err", err?.message || "Cache flush failed.");
     } finally {
       setBusy(false);
     }
@@ -1291,6 +1370,49 @@ export default function UnifiedWebsiteAdminPage() {
                 />
               </div>
               <div>
+                <label className="font-semibold block mb-1">Institution Type</label>
+                <select
+                  value={brandForm.institution_type || "school"}
+                  onChange={(e) => setBrandForm({ ...brandForm, institution_type: e.target.value })}
+                  className="w-full rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black/30 px-3 py-2"
+                >
+                  <option value="school">School</option>
+                  <option value="college">College</option>
+                  <option value="university">University</option>
+                  <option value="coaching_institute">Coaching Institute</option>
+                  <option value="training_institution">Training Institution</option>
+                </select>
+              </div>
+              <div>
+                <label className="font-semibold block mb-1">Default Language</label>
+                <select
+                  value={brandForm.default_language || "en"}
+                  onChange={(e) => setBrandForm({ ...brandForm, default_language: e.target.value })}
+                  className="w-full rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black/30 px-3 py-2"
+                >
+                  <option value="en">English (EN)</option>
+                  <option value="bn">বাংলা (BN)</option>
+                </select>
+              </div>
+              <div>
+                <label className="font-semibold block mb-1">Favicon Icon URL</label>
+                <input
+                  value={brandForm.favicon_url || ""}
+                  onChange={(e) => setBrandForm({ ...brandForm, favicon_url: e.target.value })}
+                  placeholder="/api/v1/public/site/media/... (falls back to logo)"
+                  className="w-full rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black/30 px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="font-semibold block mb-1">Apple Touch Icon URL</label>
+                <input
+                  value={brandForm.apple_touch_icon_url || ""}
+                  onChange={(e) => setBrandForm({ ...brandForm, apple_touch_icon_url: e.target.value })}
+                  placeholder="/api/v1/public/site/media/... (180x180+ recommended)"
+                  className="w-full rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black/30 px-3 py-2"
+                />
+              </div>
+              <div>
                 <label className="font-semibold block mb-1">SEO OpenGraph Image URL</label>
                 <input
                   value={seoForm.og_image_url || ""}
@@ -1298,6 +1420,36 @@ export default function UnifiedWebsiteAdminPage() {
                   placeholder="/api/v1/public/site/media/..."
                   className="w-full rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black/30 px-3 py-2"
                 />
+              </div>
+              <div>
+                <label className="font-semibold block mb-1">Social Sharing Thumbnail URL</label>
+                <input
+                  value={seoForm.social_thumbnail_url || ""}
+                  onChange={(e) => setSeoForm({ ...seoForm, social_thumbnail_url: e.target.value })}
+                  placeholder="1200x630 social card image URL"
+                  className="w-full rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black/30 px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="font-semibold block mb-1">Google Search Console Verification Token</label>
+                <input
+                  value={seoForm.google_site_verification || ""}
+                  onChange={(e) => setSeoForm({ ...seoForm, google_site_verification: e.target.value })}
+                  placeholder="google-site-verification content token"
+                  className="w-full rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-black/30 px-3 py-2 font-mono"
+                />
+              </div>
+              <div className="flex items-center gap-2 pt-5">
+                <input
+                  id="seo-indexable-toggle"
+                  type="checkbox"
+                  checked={seoForm.indexable !== false}
+                  onChange={(e) => setSeoForm({ ...seoForm, indexable: e.target.checked })}
+                  className="rounded border-gray-300"
+                />
+                <label htmlFor="seo-indexable-toggle" className="font-semibold">
+                  Allow Search Engine Indexing (robots index/follow)
+                </label>
               </div>
             </div>
 
@@ -1633,21 +1785,57 @@ export default function UnifiedWebsiteAdminPage() {
                   <div key={a.id} className="p-2.5 rounded-lg border border-gray-100 dark:border-white/10 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="font-semibold truncate">{a.file_name}</div>
-                        <div className="text-[10px] font-mono text-gray-400 truncate">{a.public_url || "Private"}</div>
+                        <div className="font-semibold truncate flex items-center gap-1.5">
+                          <span>{a.file_name}</span>
+                          {a.is_deleted && (
+                            <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[9px] font-bold">
+                              TRASHED
+                            </span>
+                          )}
+                          <span className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-white/10 text-gray-500 text-[9px] uppercase">
+                            {a.storage_provider || "local"}
+                          </span>
+                        </div>
+                        <div className="text-[10px] font-mono text-gray-400 truncate">
+                          {a.public_url || "Private"}
+                          {a.variants && Object.keys(a.variants).length > 0
+                            ? ` • variants: ${Object.keys(a.variants).join(", ")}`
+                            : ""}
+                        </div>
                       </div>
-                      {a.public_url && (
-                        <a
-                          href={resolvePublicMediaUrl(a.public_url, config?.slug) || "#"}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-blue-600 underline shrink-0"
-                        >
-                          Open
-                        </a>
-                      )}
+                      <div className="flex items-center gap-2 shrink-0">
+                        {a.public_url && !a.is_deleted && (
+                          <a
+                            href={resolvePublicMediaUrl(a.public_url, config?.slug) || "#"}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-blue-600 underline"
+                          >
+                            Open
+                          </a>
+                        )}
+                        {a.is_deleted ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void restoreAsset(a.id)}
+                            className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-semibold inline-flex items-center gap-1"
+                          >
+                            <RotateCcw size={10} /> Restore
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void softDeleteAsset(a.id)}
+                            className="px-1.5 py-0.5 rounded border border-red-200 text-red-600 text-[10px] font-semibold inline-flex items-center gap-1"
+                          >
+                            <Trash2 size={10} />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    {a.public_url && a.file_type !== "pdf" && (
+                    {a.public_url && !a.is_deleted && a.file_type !== "pdf" && (
                       <div className="flex flex-wrap gap-1.5">
                         <button
                           type="button"
@@ -1656,6 +1844,22 @@ export default function UnifiedWebsiteAdminPage() {
                           className="px-2 py-1 rounded bg-gray-100 dark:bg-white/10 text-[10px] font-semibold hover:bg-gray-200"
                         >
                           Set as Logo
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setBrandMediaAsset("favicon_url", a.public_url)}
+                          className="px-2 py-1 rounded bg-gray-100 dark:bg-white/10 text-[10px] font-semibold hover:bg-gray-200"
+                        >
+                          Favicon
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setBrandMediaAsset("apple_touch_icon_url", a.public_url)}
+                          className="px-2 py-1 rounded bg-gray-100 dark:bg-white/10 text-[10px] font-semibold hover:bg-gray-200"
+                        >
+                          Apple Icon
                         </button>
                         <button
                           type="button"
@@ -1806,37 +2010,116 @@ export default function UnifiedWebsiteAdminPage() {
 
       {/* TAB 7: SYNC HEALTH & OUTBOX */}
       {activeTab === "sync" && syncHealth && (
-        <div className="rounded-2xl bg-white dark:bg-[#0f0f11] border border-gray-200 dark:border-white/10 p-6 space-y-4 text-xs">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h2 className="font-bold text-sm">Transactional Sync Outbox & Cache Invalidation</h2>
-              <p className="text-gray-500">
-                Active Cache Version: <strong>v{syncHealth.cache_version}</strong> • Status:{" "}
-                <strong className="uppercase">{syncHealth.status}</strong>
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={reconcileSync}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold"
-            >
-              <RefreshCw size={14} />
-              <span>Reconcile & Invalidate Cache</span>
-            </button>
-          </div>
-          <div className="divide-y divide-gray-100 dark:divide-white/5">
-            {(syncHealth.recent_events || []).map((ev: any) => (
-              <div key={ev.id} className="py-2.5 flex items-center justify-between gap-3">
+        <div className="space-y-6 text-xs">
+          {mediaUsage && (
+            <div className="rounded-2xl bg-white dark:bg-[#0f0f11] border border-gray-200 dark:border-white/10 p-6 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <span className="font-mono font-bold">{ev.event_type}</span>{" "}
-                  <span className="text-gray-500">({ev.entity_type})</span>
+                  <h2 className="font-bold text-sm">Persistent Media & Object Storage</h2>
+                  <p className="text-gray-500">
+                    Active Provider: <strong className="uppercase">{mediaUsage.provider}</strong> ·{" "}
+                    {mediaUsage.r2_configured ? "Cloudflare R2 Ready" : "Local Fallback (configure STORAGE_ENDPOINT_URL on Render for R2)"}
+                  </p>
                 </div>
-                <span className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold text-[10px]">
-                  {ev.status}
-                </span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void reconcileOrphanMedia()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-200 dark:border-white/15 font-semibold hover:bg-gray-50 dark:hover:bg-white/5"
+                >
+                  <RefreshCw size={13} />
+                  <span>Audit Orphan Media</span>
+                </button>
               </div>
-            ))}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                <div className="p-3 rounded-xl bg-gray-50 dark:bg-black/30 border border-gray-100 dark:border-white/5">
+                  <div className="text-[10px] uppercase text-gray-500">Active Assets</div>
+                  <div className="text-base font-bold mt-0.5">{mediaUsage.active_assets ?? 0}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-gray-50 dark:bg-black/30 border border-gray-100 dark:border-white/5">
+                  <div className="text-[10px] uppercase text-gray-500">Active Storage</div>
+                  <div className="text-base font-bold mt-0.5">
+                    {((mediaUsage.active_bytes ?? 0) / (1024 * 1024)).toFixed(2)} MB
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-gray-50 dark:bg-black/30 border border-gray-100 dark:border-white/5">
+                  <div className="text-[10px] uppercase text-gray-500">Trashed Assets</div>
+                  <div className="text-base font-bold mt-0.5">{mediaUsage.soft_deleted_assets ?? 0}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-gray-50 dark:bg-black/30 border border-gray-100 dark:border-white/5">
+                  <div className="text-[10px] uppercase text-gray-500">R2 Persistent</div>
+                  <div className="text-base font-bold mt-0.5">
+                    {mediaUsage.by_provider?.r2?.count ?? 0}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-2xl bg-white dark:bg-[#0f0f11] border border-gray-200 dark:border-white/10 p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="font-bold text-sm">Transactional Sync Outbox & Cache Invalidation</h2>
+                <p className="text-gray-500">
+                  Active Cache Version: <strong>v{syncHealth.cache_version}</strong> • Status:{" "}
+                  <strong className="uppercase">{syncHealth.status}</strong>
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void invalidateWebsiteCache()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-200 dark:border-white/15 font-semibold hover:bg-gray-50 dark:hover:bg-white/5"
+                >
+                  <RefreshCw size={14} />
+                  <span>Flush Public Cache</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={reconcileSync}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold"
+                >
+                  <RefreshCw size={14} />
+                  <span>Reconcile & Invalidate Cache</span>
+                </button>
+              </div>
+            </div>
+            <div className="divide-y divide-gray-100 dark:divide-white/5">
+              {(syncHealth.recent_events || []).map((ev: any) => (
+                <div key={ev.id} className="py-2.5 flex items-center justify-between gap-3">
+                  <div>
+                    <span className="font-mono font-bold">{ev.event_type}</span>{" "}
+                    <span className="text-gray-500">({ev.entity_type})</span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold text-[10px]">
+                    {ev.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white dark:bg-[#0f0f11] border border-gray-200 dark:border-white/10 p-6 space-y-3">
+            <h2 className="font-bold text-sm">Recent Website & Domain Audit Trail</h2>
+            {auditLogs.length === 0 ? (
+              <p className="text-gray-500">No recent website or domain audit events recorded yet.</p>
+            ) : (
+              <div className="divide-y divide-gray-100 dark:divide-white/5 max-h-72 overflow-y-auto">
+                {auditLogs.map((log: any) => (
+                  <div key={log.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-mono font-bold text-gray-900 dark:text-white">{log.action_type}</span>{" "}
+                      <span className="text-gray-500">— {log.target_entity}</span>
+                    </div>
+                    <span className="text-[11px] text-gray-400">
+                      {log.timestamp ? new Date(log.timestamp).toLocaleString() : ""}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

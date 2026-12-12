@@ -23,6 +23,7 @@ export async function generateMetadata({
   const previewToken = hdrs.get("x-educationos-preview-token");
   const canonicalHostHdr = hdrs.get("x-educationos-canonical-host");
   const pathnameHdr = hdrs.get("x-educationos-pathname");
+  const basePathHdr = hdrs.get("x-educationos-base-path");
   const preventIndexing = hdrs.get("x-educationos-prevent-indexing") === "1";
 
   const site = await fetchPublicBootstrapForMetadata(slug, previewToken);
@@ -41,17 +42,44 @@ export async function generateMetadata({
     ? `https://${canonicalDomain}${subpath === "/" ? "" : subpath}`
     : undefined;
   const ogImg = resolvePublicMediaUrl(
-    seo.og_image_url || brand.hero_image_url || brand.logo_url,
+    seo.social_thumbnail_url ||
+      seo.og_image_url ||
+      brand.social_thumbnail_url ||
+      brand.hero_image_url ||
+      brand.logo_url,
     site.slug,
     previewToken
   );
+  const faviconUrl = resolvePublicMediaUrl(brand.favicon_url || brand.logo_url, site.slug, previewToken);
+  const appleIconUrl = resolvePublicMediaUrl(
+    brand.apple_touch_icon_url || brand.logo_url || brand.favicon_url,
+    site.slug,
+    previewToken
+  );
+  const manifestHref =
+    basePathHdr === "" ? "/manifest.webmanifest" : `/school/${site.slug}/manifest.webmanifest`;
+  const indexDisabled = seo.indexable === false;
+  const googleVerify =
+    typeof seo.google_site_verification === "string" && seo.google_site_verification.trim()
+      ? seo.google_site_verification.trim()
+      : undefined;
 
   return {
     title,
     description,
     keywords: Array.isArray(seo.keywords) ? seo.keywords : undefined,
     alternates: canonicalUrl ? { canonical: canonicalUrl } : undefined,
-    robots: site.is_preview
+    manifest: manifestHref,
+    ...(faviconUrl || appleIconUrl
+      ? {
+          icons: {
+            ...(faviconUrl ? { icon: faviconUrl, shortcut: faviconUrl } : {}),
+            ...(appleIconUrl ? { apple: appleIconUrl } : {}),
+          },
+        }
+      : {}),
+    ...(googleVerify ? { verification: { google: googleVerify } } : {}),
+    robots: site.is_preview || indexDisabled
       ? { index: false, follow: false }
       : preventIndexing
       ? { index: false, follow: true }
