@@ -19,9 +19,12 @@ from app.services.domain_service import (
     PLATFORM_BASE_DOMAIN,
     build_dns_instructions,
     check_domain_ssl_status,
+    compute_domain_lifecycle_state,
     delete_tenant_domain,
+    inspect_live_tls_certificate,
     register_custom_domain,
     register_platform_subdomain,
+    release_tenant_domain,
     resolve_public_hostname,
     set_primary_domain,
     verify_domain_ownership,
@@ -75,6 +78,8 @@ def _serialize_domain(row: TenantDomain, include_challenge: bool = True) -> Dict
         "subdomain_slug": row.subdomain_slug,
         "domain_type": row.domain_type,
         "is_primary": bool(row.is_primary),
+        "service_model": "managed" if row.domain_type == "platform_subdomain" else "byod",
+        "lifecycle_state": compute_domain_lifecycle_state(row),
         "verification_method": row.verification_method,
         "verification_status": row.verification_status,
         "verification_expires_at": (
@@ -355,3 +360,61 @@ def remove_custom_domain_endpoint(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err))
 
     return {"message": f"Domain {deleted} removed.", "deleted_domain": deleted}
+
+
+@router.post("/{domain_id}/release", status_code=status.HTTP_200_OK)
+def release_custom_domain_endpoint(
+    domain_id: str,
+    tenant_id_param: Optional[str] = Query(default=None, alias="tenant_id"),
+    db: Session = Depends(get_db),
+    jwt_tenant_id: str = Depends(get_current_tenant_id),
+    claims: dict = Depends(require_roles(["admin", "superadmin"])),
+):
+    target_tid = _resolve_target_tenant(claims, jwt_tenant_id, tenant_id_param, db)
+    actor_id = str(claims.get("user_id") or claims.get("sub") or "admin")
+    try:
+        row = release_tenant_domain(db, tenant_id=target_tid, domain_id=domain_id, actor_id=actor_id)
+    except LookupError as err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(err))
+    except ValueError as err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err))
+
+    return {
+        "message": f"Domain {row.domain} safely released while preserving website content.",
+        "domain": _serialize_domain(row),
+    }
+
+
+@router.get("/{domain_id}/health", status_code=status.HTTP_200_OK)
+def inspect_domain_tls_health(
+    domain_id: str,
+    tenant_id_param: Optional[str] = Query(default=None, alias="tenant_id"),
+    db: Session = Depends(get_db),
+    jwt_tenant_id: str = Depends(get_current_tenant_id),
+    claims: dict = Depends(require_roles(["admin", "superadmin", "content_manager"])),
+):
+    target_tid = _resolve_target_tenant(claims, jwt_tenant_id, tenant_id_param, db)
+    try:
+        did = uuid.UUID(domain_id)
+        tid = uuid.UUID(target_tid)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid domain or tenant ID.")
+
+    row = (
+        db.query(TenantDomain)
+        .filter(TenantDomain.id == did, TenantDomain.tenant_id == tid)
+        .first()
+    )
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Domain record not found.")
+
+    tls_info = inspect_live_tls_certificate(row.domain) if row.status != "released" else {
+        "ssl_status": "released",
+        "tls_valid": False,
+        "error": "Domain has been released.",
+    }
+    return {
+        "domain": row.domain,
+        "lifecycle_state": compute_domain_lifecycle_state(row),
+        "tls": tls_info,
+    }

@@ -1245,6 +1245,7 @@ def get_public_media_asset(
     slug: Optional[str] = Query(None, max_length=80),
     hostname: Optional[str] = Query(None, max_length=255),
     preview_token: Optional[str] = Query(None, max_length=1024),
+    variant: Optional[str] = Query(None, pattern="^(original|thumb|webp|avif)$"),
     db: Session = Depends(get_public_db),
 ):
     """
@@ -1308,13 +1309,21 @@ def get_public_media_asset(
             raise HTTPException(status_code=404, detail="Media asset not found.")
 
     try:
-        file_bytes, _ = StorageService.download_file(db, str(asset.tenant_id), asset_uuid)
+        file_bytes, _ = StorageService.download_file(
+            db, str(asset.tenant_id), asset_uuid, variant=variant
+        )
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Media object missing in storage.")
 
+    resolved_mime = asset.mime_type or "application/octet-stream"
+    if variant and variant != "original":
+        v_meta = ((asset.metadata_payload or {}).get("variants") or {}).get(variant)
+        if isinstance(v_meta, dict) and v_meta.get("mime_type"):
+            resolved_mime = str(v_meta["mime_type"])
+
     return Response(
         content=file_bytes,
-        media_type=asset.mime_type or "application/octet-stream",
+        media_type=resolved_mime,
         headers={
             "Cache-Control": "public, max-age=86400, immutable",
             "X-Content-Type-Options": "nosniff",
@@ -2265,6 +2274,7 @@ def delete_admin_gallery_album(
 @admin_router.get("/media")
 def list_admin_media_library(
     category: Optional[str] = Query(None),
+    include_deleted: bool = Query(False),
     db: Session = Depends(get_db),
     tenant_id: str = Depends(get_current_tenant_id),
     _=Depends(require_permissions([Permission.WEBSITE_READ])),
@@ -2273,22 +2283,119 @@ def list_admin_media_library(
     if category and category.strip():
         q = q.filter(UploadedAsset.category == category.strip().lower())
     rows = q.order_by(UploadedAsset.created_at.desc()).limit(100).all()
-    return {
-        "assets": [
+    items = []
+    for a in rows:
+        meta = a.metadata_payload or {}
+        l_status = meta.get("lifecycle_status") or "active"
+        if not include_deleted and l_status == "deleted":
+            continue
+        variants = meta.get("variants") or {}
+        items.append(
             {
                 "id": str(a.id),
                 "category": a.category,
+                "storage_provider": a.storage_provider,
+                "lifecycle_status": l_status,
                 "file_name": a.file_name,
                 "file_type": a.file_type,
                 "mime_type": a.mime_type,
                 "file_size_bytes": a.file_size_bytes,
+                "sha256_checksum": a.sha256_checksum,
+                "width": meta.get("width"),
+                "height": meta.get("height"),
+                "variants": {
+                    k: f"/api/v1/public/site/media/{a.id}?variant={k}"
+                    for k in variants.keys()
+                }
+                if a.is_public
+                else {},
                 "is_public": bool(a.is_public),
                 "public_url": f"/api/v1/public/site/media/{a.id}" if a.is_public else None,
                 "created_at": a.created_at.isoformat() if a.created_at else None,
             }
-            for a in rows
-        ]
-    }
+        )
+    return {"assets": items, "usage": StorageService.get_storage_usage(db, str(tenant_id))}
+
+
+class SignedUploadRequest(BaseModel):
+    category: str = Field(default="website_media", max_length=64)
+    file_name: str = Field(..., min_length=1, max_length=255)
+    mime_type: str = Field(default="image/webp", max_length=128)
+
+
+@admin_router.post("/media/signed-upload-url")
+def request_signed_media_upload(
+    payload: SignedUploadRequest,
+    tenant_id: str = Depends(get_current_tenant_id),
+    _=Depends(require_permissions([Permission.WEBSITE_MANAGE])),
+):
+    return StorageService.generate_signed_upload_url(
+        tenant_id=str(tenant_id),
+        category=payload.category,
+        file_name=payload.file_name,
+        mime_type=payload.mime_type,
+    )
+
+
+@admin_router.get("/media/usage")
+def get_admin_media_usage(
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    _=Depends(require_permissions([Permission.WEBSITE_READ])),
+):
+    return StorageService.get_storage_usage(db, str(tenant_id))
+
+
+@admin_router.post("/media/reconcile")
+def reconcile_admin_media_orphans(
+    cleanup_unreferenced: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    _=Depends(require_permissions([Permission.WEBSITE_MANAGE])),
+):
+    return StorageService.reconcile_orphans(
+        db, str(tenant_id), cleanup_unreferenced=cleanup_unreferenced
+    )
+
+
+@admin_router.delete("/media/{asset_id}")
+def delete_admin_media_asset(
+    asset_id: str,
+    permanent: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    claims: dict = Depends(require_permissions([Permission.WEBSITE_MANAGE])),
+):
+    try:
+        aid = uuid.UUID(asset_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid media asset ID.")
+    actor_id = str(claims.get("user_id") or claims.get("sub") or "admin")
+    try:
+        if permanent:
+            ok = StorageService.delete_file(db, str(tenant_id), aid)
+            if not ok:
+                raise HTTPException(status_code=404, detail="Media asset not found.")
+            return {"deleted": True, "permanent": True, "asset_id": str(aid)}
+        asset = StorageService.soft_delete_file(db, str(tenant_id), aid, actor_id=actor_id)
+        return {"deleted": True, "permanent": False, "asset_id": str(asset.id), "lifecycle_status": "deleted"}
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Media asset not found.")
+
+
+@admin_router.post("/media/{asset_id}/restore")
+def restore_admin_media_asset(
+    asset_id: str,
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    _=Depends(require_permissions([Permission.WEBSITE_MANAGE])),
+):
+    try:
+        aid = uuid.UUID(asset_id)
+        asset = StorageService.restore_file(db, str(tenant_id), aid)
+        return {"restored": True, "asset_id": str(asset.id), "is_public": bool(asset.is_public)}
+    except (ValueError, FileNotFoundError):
+        raise HTTPException(status_code=404, detail="Media asset not found.")
 
 
 @admin_router.post("/media", status_code=status.HTTP_201_CREATED)
@@ -2991,3 +3098,63 @@ def delete_admin_leadership_member(
     )
     db.commit()
     return {"message": "Leadership member deleted."}
+
+
+@admin_router.post("/cache/invalidate")
+def invalidate_own_tenant_website_cache(
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    claims: dict = Depends(require_permissions([Permission.WEBSITE_MANAGE])),
+):
+    from app.services.domain_service import invalidate_domain_cors_cache
+    from app.services.institution import invalidate_institution_cache
+    from app.services.website_service import bump_site_cache_version
+
+    tid = str(tenant_id)
+    actor_id = str(claims.get("user_id") or claims.get("sub") or "admin")
+    ver = bump_site_cache_version(tid)
+    invalidate_institution_cache(tid)
+    invalidate_domain_cors_cache()
+    db.add(
+        AuditLog(
+            tenant_id=tid,
+            actor_id=actor_id,
+            action_type="website.cache_invalidated",
+            target_entity=f"Tenant {tid}",
+            event_payload={"cache_version": ver, "scope": "tenant_admin"},
+            risk_level="Low",
+        )
+    )
+    db.commit()
+    return {"tenant_id": tid, "cache_version": ver, "status": "invalidated"}
+
+
+@admin_router.get("/audit-logs")
+def list_tenant_website_audit_logs(
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    _=Depends(require_permissions([Permission.WEBSITE_READ])),
+):
+    tid = str(tenant_id)
+    rows = (
+        db.query(AuditLog)
+        .filter(AuditLog.tenant_id == tid)
+        .order_by(AuditLog.timestamp.desc())
+        .limit(limit)
+        .all()
+    )
+    return {
+        "logs": [
+            {
+                "id": str(r.id),
+                "action_type": r.action_type,
+                "target_entity": r.target_entity,
+                "actor_id": r.actor_id,
+                "risk_level": r.risk_level,
+                "event_payload": r.event_payload,
+                "timestamp": r.timestamp.isoformat() if r.timestamp else None,
+            }
+            for r in rows
+        ]
+    }

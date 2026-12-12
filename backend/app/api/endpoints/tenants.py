@@ -1,6 +1,7 @@
 import datetime
 import logging
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
@@ -132,6 +133,165 @@ def get_tenant_directory(
             "valid_until": sub.valid_until.isoformat() if sub and sub.valid_until else None,
         })
     return result
+
+
+@router.get("/website-registry")
+def get_platform_website_registry(
+    skip: int = 0,
+    limit: int = 100,
+    db: Session = Depends(get_global_db),
+    _=Depends(require_roles(["superadmin"])),
+):
+    """
+    Platform Superadmin Tenant Website Control Plane Registry:
+    Combines Tenant Identity, WebsiteConfig publishing state, Domain/SSL health,
+    and Storage utilization across all institutions without exposing private student records.
+    """
+    from app.models.domain import TenantDomain
+    from app.models.storage import UploadedAsset
+    from app.models.website import WebsiteConfig, WebsiteSyncEvent
+    from app.services.domain_service import compute_domain_lifecycle_state
+    from app.services.storage_service import StorageService
+    from sqlalchemy import func
+
+    tenants = db.query(Tenant).offset(skip).limit(limit).all()
+    items = []
+    for t in tenants:
+        tid_str = str(t.id)
+        sub = db.query(InstitutionSubscription).filter(InstitutionSubscription.tenant_id == tid_str).first()
+        wcfg = db.query(WebsiteConfig).filter(WebsiteConfig.tenant_id == tid_str).first()
+        domains = db.query(TenantDomain).filter(TenantDomain.tenant_id == t.id).all()
+        storage_bytes = (
+            db.query(func.coalesce(func.sum(UploadedAsset.file_size_bytes), 0))
+            .filter(UploadedAsset.tenant_id == tid_str)
+            .scalar()
+            or 0
+        )
+        asset_count = (
+            db.query(func.count(UploadedAsset.id))
+            .filter(UploadedAsset.tenant_id == tid_str)
+            .scalar()
+            or 0
+        )
+        pending_sync = (
+            db.query(func.count(WebsiteSyncEvent.id))
+            .filter(
+                WebsiteSyncEvent.tenant_id == tid_str,
+                WebsiteSyncEvent.status.in_(["PENDING", "FAILED", "DEAD_LETTER"]),
+            )
+            .scalar()
+            or 0
+        )
+        brand = dict((wcfg.brand_identity or {}) if wcfg else {})
+        lifecycle_meta = dict(brand.get("lifecycle_meta") or {})
+        lifecycle_status = lifecycle_meta.get("lifecycle_status") or (
+            "ARCHIVED"
+            if not t.is_active and t.deleted_at is not None
+            else (sub.subscription_status if sub else "ACTIVE")
+        )
+        items.append(
+            {
+                "tenant_id": tid_str,
+                "school_name": t.school_name,
+                "institution_type": brand.get("institution_type") or "school",
+                "lifecycle_status": lifecycle_status,
+                "is_active": bool(t.is_active),
+                "deleted_at": t.deleted_at.isoformat() if t.deleted_at else None,
+                "website": {
+                    "slug": wcfg.slug if wcfg else None,
+                    "is_published": bool(wcfg.is_published) if wcfg else False,
+                    "workflow_status": wcfg.workflow_status if wcfg else "NOT_CONFIGURED",
+                    "revision_number": wcfg.revision_number if wcfg else 0,
+                    "published_at": wcfg.published_at.isoformat() if wcfg and wcfg.published_at else None,
+                    "pending_sync_events": int(pending_sync),
+                },
+                "domains": [
+                    {
+                        "id": str(d.id),
+                        "domain": d.domain,
+                        "domain_type": d.domain_type,
+                        "is_primary": bool(d.is_primary),
+                        "ssl_status": d.ssl_status,
+                        "status": d.status,
+                        "lifecycle_state": compute_domain_lifecycle_state(d),
+                    }
+                    for d in domains
+                ],
+                "storage": {
+                    "asset_count": int(asset_count),
+                    "total_bytes": int(storage_bytes),
+                    "r2_configured": StorageService.is_r2_configured(),
+                },
+            }
+        )
+    return {"total": len(items), "institutions": items}
+
+
+@router.get("/observability/websites")
+def get_platform_website_observability(
+    db: Session = Depends(get_global_db),
+    _=Depends(require_roles(["superadmin"])),
+):
+    """
+    Operational monitoring telemetry for platform websites, domains, storage, and sync queues.
+    Reports truthful status & alerts without fabricating SLAs or live uptime.
+    """
+    import time
+    from sqlalchemy import func, text
+    from app.models.domain import TenantDomain
+    from app.models.storage import UploadedAsset
+    from app.models.website import WebsiteConfig, WebsiteSyncEvent
+    from app.services.storage_service import StorageService
+
+    t0 = time.monotonic()
+    db_ok = True
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        db_ok = False
+    db_latency_ms = round((time.monotonic() - t0) * 1000, 2)
+
+    all_domains = db.query(TenantDomain).all()
+    active_ssl = sum(1 for d in all_domains if d.ssl_status == "active" and d.status != "released")
+    expiring_ssl = sum(1 for d in all_domains if d.ssl_status == "expiring")
+    misconfigured_domains = sum(1 for d in all_domains if d.status == "failed" or d.ssl_status == "failed")
+    pending_domains = sum(1 for d in all_domains if d.verification_status == "pending")
+
+    published_sites = db.query(func.count(WebsiteConfig.id)).filter(WebsiteConfig.is_published.is_(True)).scalar() or 0
+    dead_letter_syncs = db.query(func.count(WebsiteSyncEvent.id)).filter(WebsiteSyncEvent.status == "DEAD_LETTER").scalar() or 0
+    failed_syncs = db.query(func.count(WebsiteSyncEvent.id)).filter(WebsiteSyncEvent.status == "FAILED").scalar() or 0
+    local_assets = db.query(func.count(UploadedAsset.id)).filter(UploadedAsset.storage_provider == "local").scalar() or 0
+    r2_assets = db.query(func.count(UploadedAsset.id)).filter(UploadedAsset.storage_provider == "r2").scalar() or 0
+
+    usage = StorageService.get_storage_usage(db)
+    alerts = []
+    if not usage["r2_configured"]:
+        alerts.append({"severity": "critical", "code": "R2_NOT_CONFIGURED", "message": "Cloudflare R2 credentials missing; uploads rely on ephemeral local storage."})
+    if misconfigured_domains > 0:
+        alerts.append({"severity": "warning", "code": "DOMAIN_MISCONFIGURED", "message": f"{misconfigured_domains} domain(s) report DNS or SSL failure."})
+    if expiring_ssl > 0:
+        alerts.append({"severity": "warning", "code": "SSL_EXPIRING", "message": f"{expiring_ssl} domain TLS certificate(s) nearing expiry."})
+    if dead_letter_syncs > 0 or failed_syncs > 0:
+        alerts.append({"severity": "warning", "code": "SYNC_BACKLOG", "message": f"{failed_syncs + dead_letter_syncs} website sync event(s) require retry."})
+
+    return {
+        "database": {"healthy": db_ok, "latency_ms": db_latency_ms},
+        "websites": {"published_count": int(published_sites)},
+        "domains": {
+            "total": len(all_domains),
+            "ssl_active": active_ssl,
+            "ssl_expiring": expiring_ssl,
+            "misconfigured": misconfigured_domains,
+            "pending_verification": pending_domains,
+        },
+        "storage": {
+            **usage,
+            "local_assets": int(local_assets),
+            "r2_assets": int(r2_assets),
+        },
+        "sync_outbox": {"failed": int(failed_syncs), "dead_letter": int(dead_letter_syncs)},
+        "alerts": alerts,
+    }
 
 
 def _safe_tenant_lifecycle_email(
@@ -319,3 +479,124 @@ def delete_tenant(
         if not res.get("success"):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=res.get("error"))
         return res
+
+
+class LifecycleTransitionPayload(BaseModel):
+    target_state: str = Field(..., min_length=3, max_length=40)
+    reason: Optional[str] = Field(None, max_length=500)
+    grace_days: int = Field(default=90, ge=1, le=3650)
+    institution_type: Optional[str] = Field(None, max_length=40)
+
+
+@router.post("/{tenant_id}/lifecycle")
+def transition_tenant_lifecycle_endpoint(
+    tenant_id: str,
+    payload: LifecycleTransitionPayload,
+    db: Session = Depends(get_global_db),
+    claims: dict = Depends(require_roles(["superadmin"])),
+):
+    actor_id = str(claims.get("user_id") or claims.get("sub") or "superadmin")
+    res = LifecycleService.transition_tenant_lifecycle(
+        db,
+        tenant_id,
+        payload.target_state,
+        actor_id,
+        reason=payload.reason,
+        grace_days=payload.grace_days,
+        institution_type=payload.institution_type,
+    )
+    if not res.get("success"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=res.get("error"))
+    return res
+
+
+@router.post("/{tenant_id}/restore")
+def restore_tenant_endpoint(
+    tenant_id: str,
+    reactivate_users: bool = True,
+    db: Session = Depends(get_global_db),
+    claims: dict = Depends(require_roles(["superadmin"])),
+):
+    actor_id = str(claims.get("user_id") or claims.get("sub") or "superadmin")
+    res = LifecycleService.restore_tenant(db, tenant_id, actor_id, reactivate_users=reactivate_users)
+    if not res.get("success"):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=res.get("error"))
+    return res
+
+
+@router.post("/{tenant_id}/offboard")
+def offboard_tenant_endpoint(
+    tenant_id: str,
+    retention_days: int = Query(default=90, ge=1, le=3650),
+    reason: Optional[str] = Query(default=None, max_length=500),
+    db: Session = Depends(get_global_db),
+    claims: dict = Depends(require_roles(["superadmin"])),
+):
+    actor_id = str(claims.get("user_id") or claims.get("sub") or "superadmin")
+    res = LifecycleService.transition_tenant_lifecycle(
+        db,
+        tenant_id,
+        "OFFBOARDING",
+        actor_id,
+        reason=reason or "Scheduled institutional offboarding",
+        grace_days=retention_days,
+    )
+    if not res.get("success"):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=res.get("error"))
+    return res
+
+
+@router.get("/{tenant_id}/export")
+def export_tenant_data_endpoint(
+    tenant_id: str,
+    scope: str = Query(default="all", pattern="^(all|website)$"),
+    db: Session = Depends(get_global_db),
+    claims: dict = Depends(require_roles(["superadmin"])),
+):
+    actor_id = str(claims.get("user_id") or claims.get("sub") or "superadmin")
+    res = LifecycleService.export_tenant_bundle(db, tenant_id, actor_id, scope=scope)
+    if not res.get("found"):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=res.get("error"))
+    return res["bundle"]
+
+
+@router.post("/{tenant_id}/cache/invalidate")
+def invalidate_tenant_website_cache_superadmin(
+    tenant_id: str,
+    db: Session = Depends(get_global_db),
+    claims: dict = Depends(require_roles(["superadmin"])),
+):
+    from app.services.domain_service import invalidate_domain_cors_cache
+    from app.services.institution import invalidate_institution_cache
+    from app.services.website_service import bump_site_cache_version
+
+    actor_id = str(claims.get("user_id") or claims.get("sub") or "superadmin")
+    ver = bump_site_cache_version(str(tenant_id))
+    invalidate_institution_cache(str(tenant_id))
+    invalidate_domain_cors_cache()
+    db.add(
+        AuditLog(
+            tenant_id=str(tenant_id),
+            actor_id=actor_id,
+            action_type="website.cache_invalidated",
+            target_entity=f"Tenant {tenant_id}",
+            event_payload={"cache_version": ver, "scope": "superadmin"},
+            risk_level="Low",
+        )
+    )
+    db.commit()
+    return {"tenant_id": str(tenant_id), "cache_version": ver, "status": "invalidated"}
+
+
+@router.delete("/{tenant_id}/website")
+def delete_tenant_website_only_endpoint(
+    tenant_id: str,
+    confirmed: bool = False,
+    db: Session = Depends(get_global_db),
+    claims: dict = Depends(require_roles(["superadmin"])),
+):
+    actor_id = str(claims.get("user_id") or claims.get("sub") or "superadmin")
+    res = LifecycleService.delete_website_permanent(db, tenant_id, actor_id, confirmed=confirmed)
+    if not res.get("success"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=res.get("error"))
+    return res

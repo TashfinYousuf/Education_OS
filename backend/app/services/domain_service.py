@@ -271,18 +271,107 @@ def default_tls_checker(hostname: str) -> Tuple[str, Optional[str]]:
     Performs an actual TLS handshake on port 443 to report truthful SSL readiness.
     NEVER marks SSL active unless a real TLS certificate handshake succeeds.
     """
+    info = inspect_live_tls_certificate(hostname)
+    return info["ssl_status"], info.get("error")
+
+
+def inspect_live_tls_certificate(hostname: str) -> Dict[str, Any]:
+    """
+    Connects to port 443 via TLS and inspects peer certificate validity, issuer,
+    expiry date, days remaining, and expiring_soon alert threshold (<= 21 days).
+    """
     ctx = ssl.create_default_context()
     try:
         with socket.create_connection((hostname, 443), timeout=3) as sock:
             with ctx.wrap_socket(sock, server_hostname=hostname) as ssock:
                 cert = ssock.getpeercert()
-                if cert:
-                    return ("active", None)
-                return ("pending", "TLS handshake returned empty peer certificate.")
+                if not cert:
+                    return {
+                        "ssl_status": "pending",
+                        "tls_valid": False,
+                        "error": "TLS handshake returned empty peer certificate.",
+                    }
+                not_after_raw = cert.get("notAfter")
+                not_after_dt: Optional[datetime.datetime] = None
+                days_remaining: Optional[int] = None
+                expiring_soon = False
+                if not_after_raw:
+                    try:
+                        parsed = ssl.cert_time_to_seconds(not_after_raw)
+                        not_after_dt = datetime.datetime.fromtimestamp(
+                            parsed, tz=datetime.timezone.utc
+                        )
+                        days_remaining = max(
+                            0, int((not_after_dt - _utc_now()).total_seconds() // 86400)
+                        )
+                        expiring_soon = days_remaining <= 21
+                    except Exception:
+                        not_after_dt = None
+
+                issuer_parts = []
+                for rdn in cert.get("issuer") or ():
+                    for k, v in rdn:
+                        if k in ("organizationName", "commonName"):
+                            issuer_parts.append(str(v))
+                subject_cn = ""
+                for rdn in cert.get("subject") or ():
+                    for k, v in rdn:
+                        if k == "commonName":
+                            subject_cn = str(v)
+
+                return {
+                    "ssl_status": "expiring" if expiring_soon else "active",
+                    "tls_valid": True,
+                    "subject_cn": subject_cn or hostname,
+                    "issuer": ", ".join(issuer_parts) if issuer_parts else None,
+                    "not_after": not_after_dt.isoformat() if not_after_dt else None,
+                    "days_remaining": days_remaining,
+                    "expiring_soon": expiring_soon,
+                    "error": None,
+                }
     except ssl.SSLCertVerificationError as exc:
-        return ("failed", f"SSL certificate verification failed: {exc}")
+        return {
+            "ssl_status": "failed",
+            "tls_valid": False,
+            "error": f"SSL certificate verification failed: {exc}",
+        }
     except OSError as exc:
-        return ("pending", f"HTTPS endpoint not yet reachable for SSL check: {exc}")
+        return {
+            "ssl_status": "pending",
+            "tls_valid": False,
+            "error": f"HTTPS endpoint not yet reachable for SSL check: {exc}",
+        }
+
+
+def compute_domain_lifecycle_state(row: TenantDomain) -> str:
+    """
+    Maps TenantDomain status columns onto the canonical 12-state Domain & SSL lifecycle:
+    not_configured | ownership_pending | dns_pending | dns_verified | hosting_pending |
+    ssl_provisioning | ssl_active | active | misconfigured | expiring | suspended | released
+    """
+    raw_status = str(row.status or "").lower()
+    raw_verif = str(row.verification_status or "").lower()
+    raw_ssl = str(row.ssl_status or "").lower()
+
+    if raw_status == "released":
+        return "released"
+    if raw_status == "suspended":
+        return "suspended"
+    if raw_ssl == "expiring":
+        return "expiring"
+    if raw_status == "failed" or raw_ssl == "failed" or (raw_verif == "failed" and row.last_error):
+        return "misconfigured"
+    if raw_verif in ("pending", "expired", "failed"):
+        return "dns_pending" if row.last_checked_at else "ownership_pending"
+    if raw_verif == "verified" and raw_status == "verified":
+        return "dns_verified"
+    if raw_status == "active" and raw_ssl == "provisioning":
+        return "ssl_provisioning"
+    if raw_status == "active" and raw_ssl == "pending":
+        return "hosting_pending"
+    if raw_status == "active" and raw_ssl == "active":
+        return "active"
+    return "ownership_pending"
 
 
 def build_dns_instructions(row: TenantDomain, include_challenge_value: bool = True) -> Dict[str, Any]:
@@ -757,6 +846,67 @@ def delete_tenant_domain(
     db.commit()
     invalidate_domain_cors_cache()
     return deleted_domain
+
+
+def release_tenant_domain(
+    db: Session,
+    tenant_id: Any,
+    domain_id: Any,
+    actor_id: Optional[str] = None,
+) -> TenantDomain:
+    """
+    Non-destructive safe domain release (portability guarantee):
+    Deactivates public routing for the custom domain and removes primary status while
+    preserving the TenantDomain audit record, WebsiteConfig, published content, and media.
+    """
+    tid_uuid = uuid.UUID(str(tenant_id))
+    did_uuid = uuid.UUID(str(domain_id))
+    row = (
+        db.query(TenantDomain)
+        .filter(TenantDomain.id == did_uuid, TenantDomain.tenant_id == tid_uuid)
+        .first()
+    )
+    if not row:
+        raise LookupError("Domain record not found for this institution.")
+    if row.domain_type == "platform_subdomain":
+        raise ValueError("Platform subdomain cannot be released directly; archive tenant or update slug instead.")
+
+    was_primary = bool(row.is_primary)
+    now = _utc_now()
+    row.status = "released"
+    row.ssl_status = "released"
+    row.is_primary = False
+    row.last_checked_at = now
+    row.last_error = f"Domain safely released by operator at {now.isoformat()}"
+
+    if was_primary:
+        fallback = (
+            db.query(TenantDomain)
+            .filter(
+                TenantDomain.tenant_id == tid_uuid,
+                TenantDomain.id != row.id,
+                TenantDomain.verification_status == "verified",
+                TenantDomain.status == "active",
+            )
+            .order_by(TenantDomain.domain_type.desc(), TenantDomain.created_at.asc())
+            .first()
+        )
+        if fallback:
+            fallback.is_primary = True
+
+    _record_domain_audit(
+        db,
+        str(tid_uuid),
+        actor_id or "admin",
+        "domain.released",
+        row.domain,
+        risk_level="High",
+        payload={"domain": row.domain, "was_primary": was_primary, "released_at": now.isoformat()},
+    )
+    db.commit()
+    db.refresh(row)
+    invalidate_domain_cors_cache()
+    return row
 
 
 def resolve_public_hostname(db: Session, raw_hostname: str) -> Optional[ResolvedDomainResult]:

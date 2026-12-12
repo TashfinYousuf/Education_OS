@@ -36,6 +36,7 @@ from app.core.security import (
 )
 from app.models.audit import AuditLog
 from app.models.domain import TenantDomain
+from app.models.subscription import InstitutionSubscription
 from app.models.tenant import Tenant
 from app.models.website import (
     AdmissionLead,
@@ -273,10 +274,18 @@ def build_default_website_sections(school_name: str) -> Dict[str, Any]:
         "brand_identity": {
             "school_name": school_name,
             "school_name_bn": "",
+            "institution_type": "school",
             "logo_url": "",
+            "favicon_url": "",
+            "apple_touch_icon_url": "",
+            "social_thumbnail_url": "",
             "hero_image_url": "",
             "academic_session": "",
             "admission_classes": "",
+            "default_language": "EN",
+            "supported_languages": ["en", "bn"],
+            "navigation_links": [],
+            "footer_links": [],
             "primary_phone": "",
             "whatsapp_phone": "",
             "backup_phone": "",
@@ -642,21 +651,30 @@ def resolve_public_site_tenant(
                 "domain_type": resolved.domain_type,
             }
             cfg = db.query(WebsiteConfig).filter(WebsiteConfig.tenant_id == tenant_id).first()
-        else:
-            # Also allow matching Tenant.domain directly when website_config is published
-            tenant_row = (
-                db.query(Tenant)
-                .filter(
-                    func.lower(Tenant.domain) == clean_host.replace("www.", "", 1),
-                    Tenant.is_active.is_(True),
-                )
-                .first()
-            )
-            if tenant_row:
-                tenant_id = str(tenant_row.id)
-                cfg = db.query(WebsiteConfig).filter(WebsiteConfig.tenant_id == tenant_id).first()
 
     if not tenant_id or not cfg:
+        return None
+
+    # Enforce active, non-deleted, non-archived tenant status (SEC-1)
+    try:
+        t_uuid = uuid.UUID(str(tenant_id))
+        tenant_row = db.query(Tenant).filter(Tenant.id == t_uuid).first()
+    except (ValueError, TypeError):
+        tenant_row = None
+
+    if tenant_row is not None and (not tenant_row.is_active or tenant_row.deleted_at is not None):
+        return None
+
+    sub_row = (
+        db.query(InstitutionSubscription)
+        .filter(InstitutionSubscription.tenant_id == str(tenant_id))
+        .first()
+    )
+    if sub_row and str(sub_row.subscription_status or "").upper() in {
+        "ARCHIVED",
+        "OFFBOARDING",
+        "PERMANENTLY_DELETED",
+    }:
         return None
 
     # Check scheduled publish auto-promotion when scheduled_publish_at <= now
