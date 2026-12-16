@@ -61,26 +61,26 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
     bn: "প্রতিষ্ঠান লগইন",
   },
   "nav.getStarted": {
-    en: "Start Free Trial",
-    bn: "ফ্রি ট্রায়াল শুরু করুন",
+    en: "Request Demo & Onboard",
+    bn: "ডেমো ও অনবোর্ডিং",
   },
 
   // Hero Section
   "hero.badge": {
-    en: "Next-Gen Autonomous Institutional Platform",
-    bn: "স্বয়ংক্রিয় শিক্ষাপ্রতিষ্ঠান ব্যবস্থাপনা প্ল্যাটফর্ম",
+    en: "Institutional Operating Platform for Bangladesh",
+    bn: "বাংলাদেশের শিক্ষাপ্রতিষ্ঠানের সমন্বিত অপারেটিং প্ল্যাটফর্ম",
   },
   "hero.title": {
     en: "The Operating System for Modern Education",
     bn: "আধুনিক শিক্ষাপ্রতিষ্ঠানের নির্ভরযোগ্য অপারেটিং সিস্টেম",
   },
   "hero.subtitle": {
-    en: "Unify student admissions, biometric attendance, double-entry fee collection, NCTB grading, and AI-powered lesson planning under a single secure platform.",
-    bn: "শিক্ষার্থী ভর্তি, ডিজিটাল হাজিরা, হিসাবরক্ষণ ও ফি কালেকশন, এনসিটিবি গ্রেডিং এবং এআই পাঠ পরিকল্পনা—সবকিছু এক প্ল্যাটফর্মে।",
+    en: "Unify student admissions, digital attendance, fee collection, NCTB grading, institutional websites, and human-reviewed AI tools under one multi-tenant platform.",
+    bn: "শিক্ষার্থী ভর্তি, ডিজিটাল হাজিরা, ফি ব্যবস্থাপনা, এনসিটিবি গ্রেডিং, প্রাতিষ্ঠানিক ওয়েবসাইট এবং শিক্ষক-পর্যালোচিত এআই সুবিধা—সবকিছু এক প্ল্যাটফর্মে।",
   },
   "hero.ctaTrial": {
-    en: "Start 30-Day Free Trial",
-    bn: "৩০ দিনের ফ্রি ট্রায়াল নিন",
+    en: "Start Institutional Onboarding",
+    bn: "প্রতিষ্ঠান অনবোর্ডিং শুরু করুন",
   },
   "hero.ctaExplore": {
     en: "Explore Solutions",
@@ -123,20 +123,20 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
 
   // Pricing
   "pricing.title": {
-    en: "Transparent, Predictable Institutional Pricing",
-    bn: "স্বচ্ছ ও সাশ্রয়ী প্রাতিষ্ঠানিক মূল্যতালিকা",
+    en: "Transparent, Capacity-Based Institutional Pricing",
+    bn: "স্বচ্ছ ও ধারণক্ষমতা-ভিত্তিক প্রাতিষ্ঠানিক মূল্যতালিকা",
   },
   "pricing.subtitle": {
-    en: "No hidden setup fees. Choose monthly flexibility or annual savings (12 months for the price of 10).",
-    bn: "কোনো গোপন খরচ নেই। মাসিক ভিত্তিতে নিন অথবা বার্ষিক সাবস্ক্রিপশনে ২ মাস ফ্রি পান।",
+    en: "Estimate your institution's configuration with our interactive calculator or request an official commercial proposal.",
+    bn: "ইন্টারেক্টিভ ক্যালকুলেটরের মাধ্যমে আনুমানিক ব্যয় হিসাব করুন অথবা অফিসিয়াল প্রাতিষ্ঠানিক কোটেশন অনুরোধ করুন।",
   },
   "pricing.monthly": {
     en: "Monthly Billing",
     bn: "মাসিক বিলিং",
   },
   "pricing.annual": {
-    en: "Annual Billing (2 Months Free)",
-    bn: "বার্ষিক বিলিং (২ মাস সম্পূর্ণ ফ্রি)",
+    en: "Annual Billing (Draft 15% Discount)",
+    bn: "বার্ষিক বিলিং (খসড়া ১৫% ছাড়)",
   },
   "pricing.perMonth": {
     en: "/month",
@@ -147,8 +147,8 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
     bn: "৳",
   },
   "pricing.startTrial": {
-    en: "Activate 30-Day Trial",
-    bn: "৩০ দিনের ট্রায়াল শুরু করুন",
+    en: "Request Official Quote",
+    bn: "অফিসিয়াল কোটেশন অনুরোধ করুন",
   },
 
   // ROI Calculator

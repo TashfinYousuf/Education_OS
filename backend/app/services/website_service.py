@@ -642,21 +642,25 @@ def resolve_public_site_tenant(
                 "domain_type": resolved.domain_type,
             }
             cfg = db.query(WebsiteConfig).filter(WebsiteConfig.tenant_id == tenant_id).first()
-        else:
-            # Also allow matching Tenant.domain directly when website_config is published
-            tenant_row = (
-                db.query(Tenant)
-                .filter(
-                    func.lower(Tenant.domain) == clean_host.replace("www.", "", 1),
-                    Tenant.is_active.is_(True),
-                )
-                .first()
-            )
-            if tenant_row:
-                tenant_id = str(tenant_row.id)
-                cfg = db.query(WebsiteConfig).filter(WebsiteConfig.tenant_id == tenant_id).first()
 
     if not tenant_id or not cfg:
+        return None
+
+    # Enforce active, non-deleted tenant invariant on all public website resolutions
+    try:
+        tenant_uuid = uuid.UUID(str(tenant_id))
+    except ValueError:
+        return None
+    tenant_row = (
+        db.query(Tenant)
+        .filter(
+            Tenant.id == tenant_uuid,
+            Tenant.is_active.is_(True),
+            Tenant.deleted_at.is_(None),
+        )
+        .first()
+    )
+    if not tenant_row:
         return None
 
     # Check scheduled publish auto-promotion when scheduled_publish_at <= now

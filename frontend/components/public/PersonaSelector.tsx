@@ -22,13 +22,13 @@ const PERSONAS: PersonaData[] = [
     tabLabel: "K-12 Formal Schools",
     icon: School,
     headline: "Engineered for K-12 General & Model Schools",
-    description: "Designed specifically for Bangladeshi formal schools needing automated NCTB report cards, teacher conflict-free routine scheduling, 1-tap roll call, and seamless government IPEMIS payload export.",
+    description: "Designed for Bangladeshi formal schools needing NCTB-aligned report cards, conflict-aware routine scheduling, 1-tap digital roll call, guardian portals, and a unified institutional website CMS.",
     features: [
-      "NCTB 7-Tier Pass/Fail & GPA Evaluation Engine",
-      "Teacher Voice-to-Diary Copilot (Auto-drafts daily progress)",
-      "Daily biometric / mobile attendance with WhatsApp alert to parents",
-      "Term-wise fees, waivers, and double-entry receipt audit ledger",
-      "Government IPEMIS & BANBEIS data sync export"
+      "NCTB 7-Tier Pass/Fail & GPA Evaluation Engine with A4 Report Cards",
+      "Teacher Voice-to-Diary AI Assistant (with mandatory teacher review)",
+      "1-tap web & mobile attendance with offline PWA sync queue",
+      "Fee invoicing, cash/bKash TrxID receipting, and waiver tracking",
+      "Unified institutional public website, notices, and admission lead capture"
     ],
     ctaLink: "/solutions/schools",
     ctaText: "Explore SchoolOS Workflows"
@@ -38,13 +38,13 @@ const PERSONAS: PersonaData[] = [
     tabLabel: "Colleges & Higher Secondary",
     icon: Building2,
     headline: "Scale Higher Secondary & Multi-Shift Campuses",
-    description: "Optimize high-volume student enrollments, elective subject selection, multi-shift teacher timetables, and campus branch administration under unified oversight.",
+    description: "Organize Class 11–12 enrollments, Science/Commerce/Humanities subject combinations, multi-shift timetables, and role-based academic oversight under one workspace.",
     features: [
-      "Science, Commerce, Humanities elective stream management",
-      "Multi-shift scheduling (Morning / Day) preventing room & faculty collisions",
-      "Monthly tuition fee installments & online payment gateway",
-      "HSC test exam tabulation & progress profiling",
-      "Multi-campus administration with hierarchical permissions"
+      "Science, Commerce, and Humanities elective stream management",
+      "Multi-shift scheduling (Morning / Day) for sections and faculty",
+      "Structured tuition fee ledgers, receipts, and payment reconciliation",
+      "HSC test exam tabulation and student 360 academic profiling",
+      "Role-based access control for principals, teachers, and accountants"
     ],
     ctaLink: "/solutions/colleges",
     ctaText: "Explore College Workflows"
@@ -54,13 +54,13 @@ const PERSONAS: PersonaData[] = [
     tabLabel: "Coaching Centers & Academies",
     icon: GraduationCap,
     headline: "High-Velocity Model Tests & Batch Management",
-    description: "Built for competitive coaching centers, university admission test academies, and HSC model test programs requiring negative marking, instant percentiles, and batch tracking.",
+    description: "Built for coaching centers, university admission test academies, and HSC model test programs requiring configurable negative marking, merit rankings, and batch tracking.",
     features: [
-      "Dynamic batch allocation & shift management",
-      "Live MCQ exams with -0.25 negative marking and instant merit ranks",
-      "Socratic AI Doubt Solver Studio for enrolled students",
-      "Camera OMR scanner grading 50 questions in under 2 seconds",
-      "Installment fee tracking & automated due date reminders"
+      "Dedicated AcademyOS workspace with dynamic batch & shift allocation",
+      "Timed online MCQ exams with configurable negative marking (e.g. -0.25)",
+      "AI-assisted Socratic Learning Studio for enrolled students",
+      "AI-assisted camera OMR sheet scanning with teacher verification",
+      "Batch fee installment tracking and configurable SMS/Email notifications"
     ],
     ctaLink: "/solutions/academies",
     ctaText: "Explore AcademyOS Workflows"

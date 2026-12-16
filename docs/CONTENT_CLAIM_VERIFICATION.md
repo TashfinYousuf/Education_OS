@@ -1,35 +1,25 @@
-# EducationOS — Content & Marketing Claim Verification Matrix
-**Document ID:** `docs/CONTENT_CLAIM_VERIFICATION.md`  
-**Generated:** 2026-11-11  
-**Author:** Independent Release Auditor & Code Inspector  
-**Scope:** Absolute Mapping of Public Marketing Claims to Verified Code Implementation  
+# EducationOS — Public Marketing Claim Verification Matrix
+
+**Generated:** 2026-12-17  
+**Branch:** `fix/public-site-legal-commercial-remediation`  
+**Governance Rule:** Every public claim must map to real source code and tests. Unsupported absolutes ("Guarantees zero data leakage", "100% secure", "99.9% uptime", "Government compliant", "Immutable" without proof) are prohibited.
 
 ---
 
-## 1. Audit Rationale & Proof Standard
-
-To guarantee that no website marketing statement exceeds the verified capabilities of the software, every claim presented on the public website is mapped directly to its underlying implementation file, API endpoint, or database model.
-
----
-
-## 2. Feature-to-Code Mapping Matrix
-
-| Public Website Claim | Specific Marketing Assertion | Verified Implementation File(s) | Implementation Proof & Method |
-| :--- | :--- | :--- | :--- |
-| **"1-Tap Smart Attendance"** | Teachers take morning roll call with a single tap per student; records present, absent, and late. | `frontend/app/dashboard/attendance/page.tsx` & `backend/app/api/endpoints/attendance.py` | Line 120-210: Attendance grid with instant toggle states. `POST /api/v1/attendance/batch` persists records. |
-| **"Offline PWA Synchronization"** | Attendance can be taken without internet connectivity and syncs when back online. | `frontend/public/sw.js` & `frontend/lib/offlineQueue.ts` | Service worker caches static assets; IndexedDB mutation queue stores offline entries with automatic background sync. |
-| **"NCTB 7-Tier Grading Engine"** | Supports official Bangladesh curriculum letter grades (A+, A, A-, B, C, D, F) and GPA calculation. | `backend/app/api/endpoints/results.py` & `backend/app/models/result.py` | Standard NCTB boundary definitions: $80-100\% \to 5.0$, $70-79\% \to 4.0$, etc. Tabulation sheet exports. |
-| **"Student 360 Digital Twin"** | Consolidated profile showing personal history, attendance percentage, results, and fee status. | `frontend/app/dashboard/students/page.tsx` & `backend/app/api/endpoints/students.py` | `GET /api/v1/students/{id}/360` returns biographical, academic, attendance, and fee history in a single payload. |
-| **"Multi-Tenant RLS Data Isolation"** | Cryptographic tenant separation prevents cross-school data access at the database level. | `backend/app/core/tenant_guard.py` & `backend/alembic/versions/xxxx_enforce_native_rls.py` | Central SQLAlchemy event listeners enforce `tenant_id` filtering on all queries; native PG policies restrict rows. |
-| **"Dual-Copy Printable Fee Receipts"** | Generates verified School Copy and Student Copy fee receipts in cash, bKash, or bank deposit. | `backend/app/api/endpoints/finance.py` & `frontend/app/dashboard/finance/page.tsx` | Line 180-260: Dual-copy printable HTML template with `@media print` styling, receipt numbering, and seal. |
-| **"Dedicated Guardian & Student Portals"**| Guardians see only linked children; students see personal routines, results, and study tools. | `frontend/app/dashboard/guardians/page.tsx`, `frontend/app/dashboard/results/page.tsx` | Strict IDOR checks: guardians querying non-linked students receive HTTP 403 Forbidden. |
-| **"Negative Marking Exam Care"** | Coaching academies can configure -0.25 mark penalties per incorrect MCQ answer. | `backend/app/api/endpoints/academy.py` & `backend/app/models/live_exam.py` | Automated MCQ evaluation engine applies negative penalty multipliers and compiles merit rank lists. |
-| **"Dynamic Capacity Pricing Calculator"** | Transparent cost calculation based on actual student volume, core tools, and modular add-ons. | `backend/app/services/pricing_engine.py` & `frontend/components/public/DynamicPricingCalculator.tsx` | `POST /api/v1/billing/calculate-quote` computes tiered student brackets and module costs server-side. |
-| **"Authenticated CSV & Print Export"** | Attendance rosters and student directories download as binary Blobs without 401 Unauthorized errors.| `frontend/app/dashboard/attendance/page.tsx` | Authenticated `fetchWithTenant` streams binary Blob, opens temporary Object URL for immediate download. |
-
----
-
-## 3. Verification Conclusion
-
-Every examined claim corresponds directly to an active, test-covered module within the repository. Zero fabricated claims, mock simulations, or unpersisted brochureware features exist on the public website.
-
+| # | Public Claim / Capability | Code / API Evidence | Test Evidence | Status | Can Advertise Publicly? | Approved Public Phrasing |
+|---|---|---|---|---|---|---|
+| 1 | **WhatsApp Automation / Alerts** | Inbound webhook (`POST /api/v1/communication/webhook/whatsapp`) and result SMS/WhatsApp dispatch (`POST /api/v1/academy/dispatch-result-sms`) exist, but outbound delivery requires external gateway credentials (`SMS_GATEWAY_URL`/`SMS_API_KEY` or WhatsApp Cloud API); without credentials it returns manual preview only (`NOT_CONFIGURED`). | `tests/test_production_email_resend.py`, `tests/test_owasp_top10_audit.py` | `IMPLEMENTED_UNVERIFIED` (external credentials required) | **Qualified Only** | "Guardian notification workflows with configurable SMS/Email dispatch and WhatsApp inquiry/webhook support (subject to institution gateway setup)." |
+| 2 | **SMS Automation** | `backend/app/services/communication_providers.py` (`SmsProvider` for GreenWeb/SSL Wireless/REST) + `POST /api/v1/communication/dispatch-sms` + `NotificationOutbox`. Truthfully returns `NOT_CONFIGURED` when credentials are absent. | `tests/test_production_email_resend.py` | `VERIFIED` (adapter ready; requires tenant/platform gateway credentials) | **Qualified Only** | "Configurable SMS gateway integration (GreenWeb / REST providers) backed by a transactional outbox." |
+| 3 | **Offline Attendance Sync (PWA)** | Service worker (`public/sw.js`), `manifest.json`, IndexedDB offline queue in `frontend/app/dashboard/attendance/page.tsx` with `/bulk-submit` sync. | `frontend/tests/test_stage12_5_public_website.test.ts` | `VERIFIED` (browser PWA queue) | **Yes (Qualified)** | "Progressive Web App (PWA) with local browser queuing for attendance synchronization when connectivity returns." |
+| 4 | **NCTB Grading & Report Cards** | `backend/app/api/endpoints/academic.py` (`NCTB_DEFAULT_GRADES`, Class 1–12), `backend/app/api/endpoints/exams.py` / `results.py`, A4 print report card views. | `tests/test_stage01_startup.py`, `tests/test_production_blueprint.py` | `VERIFIED` | **Yes** | "Configurable Bangladesh NCTB-aligned GPA grading, mark tabulation, and printable A4 report cards." |
+| 5 | **AI Question Generation & RAG** | `backend/app/api/endpoints/ai.py` + `curriculum_rag.py` + `app/core/ai_client.py` (Gemini API, requires `GEMINI_API_KEY`). Human review/approval workflow in `question_paper` lifecycle. | `tests/test_production_blueprint.py::test_question_paper_approval_lifecycle` | `VERIFIED` (requires API key & human review) | **Yes (with HITL qualification)** | "AI-assisted exam question drafting and curriculum RAG tools designed for teacher review and approval." |
+| 6 | **Voice-to-Diary Copilot** | `backend/app/api/endpoints/ai.py` teacher voice diary extraction gated to `teacher` role. | `tests/test_p1_5_p2.py::test_teacher_voice_diary_extraction_and_persistence` | `VERIFIED` | **Yes (with HITL qualification)** | "Teacher Voice-to-Diary drafting assistant with manual teacher review before saving." |
+| 7 | **Live MCQ & Negative Marking** | `backend/app/api/endpoints/academy.py` (`negative_marking_rate`, default `0.25`, live exam submission, merit rankings). | `tests/test_production_blueprint.py` | `VERIFIED` | **Yes** | "Timed online MCQ exams with configurable negative marking (e.g., -0.25) and automated merit rankings." |
+| 8 | **Camera OMR Scanner** | `POST /api/v1/academy/omr-camera-scan` uses Gemini Vision API (requires `GEMINI_API_KEY`). No benchmark proving "50 questions in under 2 seconds". | Endpoint exists; speed claim unverified | `IMPLEMENTED_UNVERIFIED` (speed claim unproven) | **Qualified Only (Remove "<2s" claim)** | "AI-assisted camera OMR sheet scanning for MCQ grading (requires teacher verification)." |
+| 9 | **Multi-Campus / Workspace Separation** | `workspaces` & `Tenant` scoping across SchoolOS and AcademyOS workspaces (`backend/app/api/endpoints/workspaces.py`, `tenants.py`). | `tests/test_production_blueprint.py::test_workspaces_listing_and_switching` | `VERIFIED` | **Yes** | "Separate School and Academy workspaces with role-based access control under one platform." |
+| 10 | **PostgreSQL RLS & Tenant Isolation** | PostgreSQL Row Level Security policies in Alembic migrations + application-layer `tenant_id` filtering. | `tests/test_rls_isolation.py`, `tests/test_rls_negative_db.py`, `tests/test_sprint2_security_audit.py` | `VERIFIED` | **Yes (Remove "Guarantees zero data leakage")** | "Multi-tenant data isolation using PostgreSQL Row Level Security (RLS) and server-side tenant authorization." |
+| 11 | **Audit Logging** | `AuditLog` and `BillingAuditLog` tables record admin, auth, payment, and website actions. Not cryptographic/WORM storage. | `tests/test_sprint3_data_integrity.py`, `tests/test_rc3_pricing_and_billing.py` | `VERIFIED` (remove unqualified "immutable") | **Yes (Qualified)** | "Structured administrative, authentication, and billing audit logs for institutional accountability." |
+| 12 | **Government Integration (IPEMIS / BANBEIS)** | Frontend `/dashboard/ipemis` exists, but no `backend/app/api/endpoints/ipemis.py` government API sync exists. | No government API integration tests | `NOT_IMPLEMENTED` (no live govt API sync) | **No (Remove "Government compliant" / "IPEMIS sync")** | Do not claim government compliance or automated IPEMIS/BANBEIS synchronization. |
+| 13 | **Payment Gateways (bKash / Nagad / SSLCommerz)** | Manual payment claim & dual-custody reconciliation (`Mode A`) verified; webhook handlers exist in `billing.py`, but live merchant credentials are not active in production. | `tests/test_rc3_pricing_and_billing.py` | `PENDING_APPROVAL` (live gateway) / `VERIFIED` (manual TrxID reconciliation) | **Qualified Only** | "Fee invoicing, receipting, and manual bank/bKash TrxID reconciliation; online payment gateway integration available subject to merchant onboarding." |
+| 14 | **Backups, Encryption & Uptime SLA** | Hosted on Supabase PostgreSQL + Vercel + Render over HTTPS. No customer-facing SLA contract or verified 99.9% uptime monitoring report; no independent AES-256/TLS 1.3 audit certificate. | No SLA or compliance audit evidence | `PENDING_APPROVAL` | **No SLA / No unverified crypto certs** | "HTTPS transport security and managed cloud database hosting; formal SLA and compliance terms subject to institutional agreement." |
+| 15 | **Biometric Hardware Attendance** | No live biometric hardware device driver/SDK integration in backend; roll call is web/mobile/PWA. | None | `NOT_IMPLEMENTED` | **No (Remove "biometric attendance")** | "Digital 1-tap web and mobile attendance roll call." |

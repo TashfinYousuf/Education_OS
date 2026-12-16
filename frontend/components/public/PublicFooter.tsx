@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { School, ShieldCheck, ExternalLink, Heart } from "lucide-react";
 import { useLanguage } from "@/components/providers";
+import { LEGAL_POLICIES } from "@/lib/legal-policies";
 
 export default function PublicFooter() {
   const { t } = useLanguage();
@@ -23,11 +24,11 @@ export default function PublicFooter() {
               </span>
             </Link>
             <p className="text-slate-400 text-sm leading-relaxed max-w-sm">
-              The autonomous education operating system built for high-performing schools, colleges, and coaching academies in Bangladesh and emerging markets.
+              The multi-tenant institutional operating platform built for schools, colleges, and coaching academies in Bangladesh.
             </p>
             <div className="flex items-center gap-2 text-xs text-slate-400 pt-2">
               <ShieldCheck size={16} className="text-emerald-400" />
-              <span>PostgreSQL RLS Protected • Zero Third-Party Tracking</span>
+              <span>PostgreSQL RLS Isolation • Role-Based Access Control</span>
             </div>
           </div>
 
@@ -97,28 +98,18 @@ export default function PublicFooter() {
 
           {/* Col 4: Legal & Trust */}
           <div className="space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-white">Legal & Trust</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-white">Legal &amp; Trust</h3>
             <ul className="space-y-2">
-              <li>
-                <Link href="/legal/privacy" className="hover:text-indigo-400 transition-colors">
-                  Privacy Policy <span className="text-[10px] text-amber-400 font-mono">(Draft)</span>
-                </Link>
-              </li>
-              <li>
-                <Link href="/legal/terms" className="hover:text-indigo-400 transition-colors">
-                  Terms of Service <span className="text-[10px] text-amber-400 font-mono">(Draft)</span>
-                </Link>
-              </li>
-              <li>
-                <Link href="/legal/refund" className="hover:text-indigo-400 transition-colors">
-                  Refund Policy <span className="text-[10px] text-amber-400 font-mono">(Draft)</span>
-                </Link>
-              </li>
-              <li>
-                <Link href="/legal/cancellation" className="hover:text-indigo-400 transition-colors">
-                  Cancellation Terms <span className="text-[10px] text-amber-400 font-mono">(Draft)</span>
-                </Link>
-              </li>
+              {Object.values(LEGAL_POLICIES).map((policy) => (
+                <li key={policy.id}>
+                  <Link href={policy.path} className="hover:text-indigo-400 transition-colors">
+                    {policy.shortLabel}{" "}
+                    {policy.status !== "PUBLISHED" && (
+                      <span className="text-[10px] text-amber-400 font-mono">(Review Draft)</span>
+                    )}
+                  </Link>
+                </li>
+              ))}
               <li>
                 <Link href="/contact" className="hover:text-indigo-400 transition-colors">
                   Contact & Campus Demo

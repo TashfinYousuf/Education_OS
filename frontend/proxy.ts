@@ -44,6 +44,14 @@ export async function proxy(request: NextRequest) {
 
   const previewToken = request.nextUrl.searchParams.get("preview_token");
 
+  const isSensitiveControlPath =
+    Boolean(previewToken) ||
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/activate") ||
+    pathname.startsWith("/portal") ||
+    pathname.startsWith("/api");
+
   // Platform root / control hostnames (www.educationosbd.com, educationosbd.com, *.vercel.app, localhost)
   if (!hostname || isPlatformControlHost(hostname)) {
     const reqHeaders = new Headers(request.headers);
@@ -54,10 +62,14 @@ export async function proxy(request: NextRequest) {
     if (previewToken) {
       reqHeaders.set("x-educationos-preview-token", previewToken);
     }
-    if (schoolPathMatch || previewToken) {
-      return NextResponse.next({ request: { headers: reqHeaders } });
+    const res =
+      schoolPathMatch || previewToken
+        ? NextResponse.next({ request: { headers: reqHeaders } })
+        : NextResponse.next();
+    if (isSensitiveControlPath) {
+      res.headers.set("Cache-Control", "private, no-store, max-age=0");
     }
-    return NextResponse.next();
+    return res;
   }
 
   const lookup = await resolvePublicDomain(hostname, 4000);
@@ -136,7 +148,10 @@ export async function proxy(request: NextRequest) {
     const res = NextResponse.rewrite(siteUrl, { request: { headers: requestHeaders } });
     res.headers.set("Vary", "Host, X-Forwarded-Host");
     res.headers.set("Link", `<https://${decision.canonicalHost}${pathname}>; rel="canonical"`);
-    if (decision.preventIndexing) {
+    if (previewToken) {
+      res.headers.set("Cache-Control", "private, no-store, max-age=0");
+      res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    } else if (decision.preventIndexing) {
       res.headers.set("X-Robots-Tag", "noindex, follow");
     }
     return res;

@@ -16,43 +16,43 @@ interface ChatMessage {
 const PUBLIC_DOCS_KNOWLEDGE: { keywords: string[]; answer: string; link?: { href: string; label: string } }[] = [
   {
     keywords: ["nctb", "grading", "curriculum", "marks", "result"],
-    answer: "EducationOS features a built-in NCTB (National Curriculum and Textbook Board) pass/fail and 7-tier GPA grading engine. Teachers can input marks via web or voice diary, and print official A4 report cards instantly.",
+    answer: "EducationOS features a configurable NCTB-aligned 7-tier GPA grading engine. Teachers can record marks in the dashboard, review drafts, and generate printable A4 terminal report cards.",
     link: { href: "/features", label: "Explore Grading Features" }
   },
   {
-    keywords: ["attendance", "biometric", "roll call", "whatsapp", "sms"],
-    answer: "Attendance can be marked via 1-tap web roll call, barcode/RFID, or mobile. Automated attendance alerts are dispatched to parents via WhatsApp or SMS, and works completely offline during network outages.",
+    keywords: ["attendance", "roll call", "whatsapp", "sms"],
+    answer: "Teachers can mark 1-tap digital attendance via web or mobile PWA, with offline browser queuing when connectivity drops. Parent notifications are supported via configured SMS/Email gateways and WhatsApp inquiry links.",
     link: { href: "/features", label: "View Attendance Modules" }
   },
   {
     keywords: ["price", "cost", "pricing", "plan", "fee", "bdt", "discount"],
-    answer: "EducationOS offers transparent monthly and annual plans starting at ৳990/mo for School Starter (up to 100 students). Annual plans receive 2 months free (12 months for the price of 10).",
-    link: { href: "/pricing", label: "View Pricing Matrix & Calculator" }
+    answer: "EducationOS uses a capacity- and module-based pricing estimator. Final commercial rates are currently pending formal owner approval; use our interactive estimator to plan your setup or request an official quote.",
+    link: { href: "/pricing", label: "Open Pricing Estimator" }
   },
   {
     keywords: ["offline", "sync", "pwa", "internet", "network"],
-    answer: "EducationOS is an offline-first Progressive Web App (PWA). Teachers can take attendance and record grades even with zero cellular connectivity. Mutations are queued in IndexedDB and automatically synchronized when connectivity returns.",
-    link: { href: "/technology", label: "Read Offline Architecture" }
+    answer: "EducationOS is a Progressive Web App (PWA) supporting local browser queuing (IndexedDB) for attendance submissions so teachers can record roll call during brief outages and sync when online.",
+    link: { href: "/technology", label: "Read Platform Architecture" }
   },
   {
     keywords: ["security", "rls", "privacy", "data", "backup"],
-    answer: "Data privacy is enforced by native PostgreSQL Row Level Security (RLS) at the database kernel level. EducationOS enforces zero third-party ad tracking, does not sell student data, and complies with Bangladesh ICT regulations.",
+    answer: "Multi-tenant data separation is enforced using PostgreSQL Row Level Security (RLS), role-based access control, and server-side tenant scoping. EducationOS does not sell student data or run third-party advertising trackers.",
     link: { href: "/security", label: "View Security Architecture" }
   },
   {
-    keywords: ["trial", "free", "onboard", "signup", "start"],
-    answer: "You can start a 30-day free trial without a credit card. Onboarding takes less than 15 minutes to configure your institution profile and import your student roster.",
-    link: { href: "/onboard", label: "Start 30-Day Free Trial" }
+    keywords: ["trial", "free", "onboard", "signup", "start", "pilot", "demo"],
+    answer: "Institutions can request a guided campus demo or begin institutional onboarding directly. Approved pilot programs operate under written institutional pilot terms.",
+    link: { href: "/onboard", label: "Start Institutional Onboarding" }
   },
   {
     keywords: ["omr", "scanner", "camera", "mcq"],
-    answer: "The Camera OMR Sheet Scanner allows teachers to scan physical MCQ exam sheets using a standard smartphone camera, grading 50 questions in under 2 seconds with automatic error detection.",
-    link: { href: "/features", label: "View OMR Capabilities" }
+    answer: "EducationOS includes an AI-assisted camera OMR scanning endpoint for MCQ sheets alongside timed online MCQ exams with configurable negative marking. Teachers review scanned outputs before publishing results.",
+    link: { href: "/features", label: "View Assessment Capabilities" }
   },
   {
     keywords: ["ticket", "support", "help", "contact", "human"],
-    answer: "Official support ticket submission will activate in Stage 12.8 when the dedicated agent portal launches. For enterprise inquiries, please visit our contact page or email contact@schoolos.app.",
-    link: { href: "/contact", label: "Contact Enterprise Support" }
+    answer: "Official support ticket submission will activate in Stage 12.8 when the dedicated agent portal launches. For institutional inquiries or commercial quotes, please use our contact page.",
+    link: { href: "/contact", label: "Contact EducationOS" }
   }
 ];
 

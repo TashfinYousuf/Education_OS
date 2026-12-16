@@ -1,13 +1,13 @@
 {
   "mfa_secrets": {},
   "webauthn_credentials": {
-    "dc9beb60-e6ce-47e2-aa89-7a2153ebf2fe": [
+    "315429c3-2e47-4f97-a6eb-3fd059f72cfa": [
       {
         "id": "cred-sample-pubkey-id-12345",
         "rawId": "cred-sample-pubkey-id-12345",
         "type": "public-key",
-        "registered_at": "2026-11-17T13:25:13.366597+00:00",
-        "user_id": "dc9beb60-e6ce-47e2-aa89-7a2153ebf2fe"
+        "registered_at": "2026-12-16T20:48:17.295400+00:00",
+        "user_id": "315429c3-2e47-4f97-a6eb-3fd059f72cfa"
       }
     ]
   }
