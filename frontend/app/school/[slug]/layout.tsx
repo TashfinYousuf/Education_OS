@@ -49,6 +49,20 @@ export async function generateMetadata({
   return {
     title,
     description,
+    metadataBase: canonicalUrl ? new URL(canonicalUrl) : undefined,
+    manifest: "/manifest.json",
+    icons: logoSrc
+      ? {
+          icon: [{ url: logoSrc, sizes: "any" }],
+          shortcut: [{ url: logoSrc, sizes: "any" }],
+          apple: [{ url: logoSrc, sizes: "any" }],
+        }
+      : undefined,
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: "default",
+      title: brand.school_name || title,
+    },
     keywords: Array.isArray(seo.keywords) ? seo.keywords : undefined,
     alternates: canonicalUrl ? { canonical: canonicalUrl } : undefined,
     robots: site.is_preview
