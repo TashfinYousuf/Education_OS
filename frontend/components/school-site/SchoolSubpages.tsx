@@ -8,6 +8,7 @@ import {
   BookOpen,
   Calendar,
   CheckCircle2,
+  ClipboardCheck,
   FileText,
   GraduationCap,
   Image as ImageIcon,
