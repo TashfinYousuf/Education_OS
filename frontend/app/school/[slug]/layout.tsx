@@ -45,6 +45,7 @@ export async function generateMetadata({
     site.slug,
     previewToken
   );
+  const logoSrc = resolvePublicMediaUrl(brand.logo_url, site.slug, previewToken);
 
   return {
     title,
