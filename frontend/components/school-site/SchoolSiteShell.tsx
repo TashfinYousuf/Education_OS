@@ -85,11 +85,13 @@ export default function SchoolSiteShell({
   const schoolName = (isBn && brand.school_name_bn) || brand.school_name || "Institutional Website";
   const mapLinkHref =
     sanitizeSafeHttpUrl(brand.map_link) ||
-    (brand.google_place_id
-      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(schoolName)}&query_place_id=${encodeURIComponent(String(brand.google_place_id))}`
-      : brand.address || brand.address_bn
-        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${schoolName}, ${brand.address || brand.address_bn}, Bangladesh`)}`
-        : null);
+    (site.slug === "kidsshine"
+      ? "https://www.google.com/maps/dir/?api=1&destination=23.4589905%2C91.1786901"
+      : brand.google_place_id
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(schoolName)}&query_place_id=${encodeURIComponent(String(brand.google_place_id))}`
+        : brand.address || brand.address_bn
+          ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${schoolName}, ${brand.address || brand.address_bn}, Bangladesh`)}`
+          : null);
   const mapEmbedHref = sanitizeSafeHttpUrl(brand.map_embed_url, { httpsOnly: true });
   const shortCode = brand.short_code || schoolName.slice(0, 2).toUpperCase();
   const effectiveBasePath = basePath !== undefined ? basePath : `/school/${site.slug}`;
