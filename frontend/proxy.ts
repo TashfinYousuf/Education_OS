@@ -15,7 +15,6 @@ const SKIP_PREFIXES = [
   "/icons",
   "/images",
   "/sw.js",
-  "/favicon.ico",
   "/domain-not-found",
 ];
 
@@ -172,5 +171,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };
