@@ -32,7 +32,23 @@ export default function PWAInstallPrompt() {
       // Remove any previously installed EducationOS worker on this origin.
       if ("serviceWorker" in navigator) {
         void navigator.serviceWorker.getRegistrations().then((registrations) =>
-          Promise.all(registrations.map((registration) => registration.unregister()))
+          Promise.all(
+            registrations
+              .filter((registration) => {
+                const workerUrl =
+                  registration.active?.scriptURL ||
+                  registration.waiting?.scriptURL ||
+                  registration.installing?.scriptURL;
+                if (!workerUrl) return false;
+                try {
+                  return new URL(workerUrl).origin === window.location.origin &&
+                    new URL(workerUrl).pathname === "/sw.js";
+                } catch {
+                  return false;
+                }
+              })
+              .map((registration) => registration.unregister())
+          )
         );
       }
       if ("caches" in window) {
