@@ -239,6 +239,19 @@ export function evaluateDomainRoutingDecision(
   if (
     resolved.website_slug &&
     resolved.website_published &&
+    pathname === "/favicon.ico"
+  ) {
+    return {
+      action: "rewrite_site",
+      rewritePath: `/school/${resolved.website_slug}/favicon.ico`,
+      canonicalHost: effectiveCanonical,
+      preventIndexing,
+    };
+  }
+
+  if (
+    resolved.website_slug &&
+    resolved.website_published &&
     (pathname === "/sitemap.xml" || pathname === "/robots.txt" || pathname === "/manifest.json")
   ) {
     return {
