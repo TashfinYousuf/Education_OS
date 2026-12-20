@@ -14,7 +14,6 @@ const SKIP_PREFIXES = [
   "/api",
   "/icons",
   "/images",
-  "/manifest.json",
   "/sw.js",
   "/favicon.ico",
   "/domain-not-found",
