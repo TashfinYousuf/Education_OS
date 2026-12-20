@@ -82,6 +82,7 @@ export default function SchoolSiteShell({
   const themeBorder = sanitizeHexColor(theme.border_color, "#E5E9EF");
   const facebookHref = sanitizeSafeHttpUrl(brand.facebook_url);
   const youtubeHref = sanitizeSafeHttpUrl(brand.youtube_url);
+  const schoolName = (isBn && brand.school_name_bn) || brand.school_name || "Institutional Website";
   const mapLinkHref =
     sanitizeSafeHttpUrl(brand.map_link) ||
     (brand.google_place_id
@@ -90,7 +91,6 @@ export default function SchoolSiteShell({
         ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${schoolName}, ${brand.address || brand.address_bn}, Bangladesh`)}`
         : null);
   const mapEmbedHref = sanitizeSafeHttpUrl(brand.map_embed_url, { httpsOnly: true });
-  const schoolName = (isBn && brand.school_name_bn) || brand.school_name || "Institutional Website";
   const shortCode = brand.short_code || schoolName.slice(0, 2).toUpperCase();
   const effectiveBasePath = basePath !== undefined ? basePath : `/school/${site.slug}`;
   const logoSrc = resolvePublicMediaUrl(brand.logo_url, site.slug, previewToken);
