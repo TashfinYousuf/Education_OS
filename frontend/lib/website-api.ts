@@ -325,6 +325,8 @@ export function buildSchoolHref(
 export function trackSchoolConversion(
   eventName:
     | "admission_inquiry_submitted"
+    | "admission_application_start"
+    | "admission_application_submitted"
     | "whatsapp_click"
     | "phone_click"
     | "portal_login_click",
