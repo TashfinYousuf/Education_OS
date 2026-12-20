@@ -28,6 +28,7 @@ import {
   buildWhatsAppHref,
   formatPublicDate,
   isValidBangladeshiPhone,
+  sanitizeSafeHttpUrl,
   trackSchoolConversion,
   type PublicAcademicsData,
   type PublicGalleryAlbum,
@@ -1166,6 +1167,14 @@ export function SchoolContactView({ site }: { site: PublicSiteBootstrap }) {
   const { language } = useLanguage();
   const isBn = language === "BN";
   const brand = site.brand_identity || {};
+  const schoolName = brand.school_name || "Kids Shine International School";
+  const configuredMapLink = sanitizeSafeHttpUrl(brand.map_link);
+  const mapLink = configuredMapLink ||
+    (brand.google_place_id
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(schoolName)}&query_place_id=${encodeURIComponent(String(brand.google_place_id))}`
+      : brand.address || brand.address_bn
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${schoolName}, ${brand.address || brand.address_bn}, Bangladesh`)}`
+        : null);
   const whatsappHref = buildWhatsAppHref(brand.whatsapp_phone || brand.primary_phone);
   const analyticsEnabled = Boolean(brand.analytics_enabled);
 
@@ -1196,6 +1205,22 @@ export function SchoolContactView({ site }: { site: PublicSiteBootstrap }) {
                   <div className="text-[#173B67]/80">
                     {isBn && brand.address_bn ? brand.address_bn : brand.address}
                   </div>
+                </div>
+              </div>
+            )}
+            {mapLink && (
+              <div className="flex items-start gap-3">
+                <MapPin size={18} className="text-[#477C68] shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-bold text-[#173B67]">{isBn ? "Google Maps-এ লোকেশন" : "Campus Directions"}</div>
+                  <a
+                    href={mapLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-[#477C68] font-semibold hover:underline"
+                  >
+                    {isBn ? "রুট দেখুন ও যাতায়াতের দিকনির্দেশনা নিন" : "Get directions in Google Maps"}
+                  </a>
                 </div>
               </div>
             )}
