@@ -112,6 +112,7 @@ export const PUBLIC_SCHOOL_PATHS = new Set<string>([
   "/events",
   "/parent-portal",
   "/admissions",
+  "/admissions/apply",
   "/notices",
   "/gallery",
   "/teachers",
