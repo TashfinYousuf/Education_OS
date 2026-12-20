@@ -90,7 +90,8 @@ export async function proxy(request: NextRequest) {
       fallbackSlug &&
       (PUBLIC_SCHOOL_PATHS.has(pathname) ||
         pathname === "/sitemap.xml" ||
-        pathname === "/robots.txt")
+        pathname === "/robots.txt" ||
+        pathname === "/manifest.json")
     ) {
       const fallbackHeaders = new Headers(request.headers);
       fallbackHeaders.set("x-educationos-website-slug", fallbackSlug);
