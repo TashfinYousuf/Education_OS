@@ -20,7 +20,7 @@ const SKIP_PREFIXES = [
 ];
 
 function shouldSkipPath(pathname: string): boolean {
-  if (pathname === "/sitemap.xml" || pathname === "/robots.txt") {
+  if (pathname === "/sitemap.xml" || pathname === "/robots.txt" || pathname === "/manifest.json") {
     return false;
   }
   if (SKIP_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
