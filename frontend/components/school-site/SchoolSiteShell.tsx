@@ -163,7 +163,8 @@ export default function SchoolSiteShell({
       labelEn: "Admissions",
       labelBn: "ভর্তি",
       children: [
-        { subpath: "/admissions", labelEn: "Admission Inquiry", labelBn: "ভর্তি তথ্য ও আবেদন" },
+        { subpath: "/admissions", labelEn: "Admission Information", labelBn: "ভর্তি তথ্য" },
+        { subpath: "/admissions/apply", labelEn: "Apply Online", labelBn: "অনলাইন আবেদন" },
         { subpath: "/fee-structure", labelEn: "Fee Structure", labelBn: "ফি কাঠামো" },
       ],
     },
