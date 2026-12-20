@@ -570,6 +570,15 @@ export function SchoolAdmissionsView({ site }: { site: PublicSiteBootstrap }) {
             </a>
           )}
           <Link
+            href={href("/admissions/apply")}
+            onClick={() => trackSchoolConversion("admission_application_start", { surface: "admissions_banner" }, analyticsEnabled)}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#D9A441] hover:bg-[#C69232] text-[#173B67] text-xs sm:text-sm font-extrabold transition-colors"
+          >
+            <ClipboardCheck size={15} />
+            <span>{isBn ? "অনলাইনে পূর্ণ ভর্তি আবেদন করুন" : "Apply Online — Full Application"}</span>
+            <ArrowRight size={14} />
+          </Link>
+          <Link
             href={href("/fee-structure")}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs sm:text-sm font-semibold border border-white/20 transition-colors"
           >
