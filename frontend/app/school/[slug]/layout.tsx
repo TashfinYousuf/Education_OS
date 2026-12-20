@@ -1,5 +1,5 @@
 import React from "react";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import Script from "next/script";
@@ -12,6 +12,21 @@ import {
 } from "@/lib/website-api";
 
 export const dynamic = "force-dynamic";
+
+export async function generateViewport({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Viewport> {
+  const { slug } = await params;
+  const site = await fetchPublicBootstrapForMetadata(slug);
+  const theme = site?.theme_config || {};
+  return {
+    width: "device-width",
+    initialScale: 1,
+    themeColor: typeof theme.primary_navy === "string" ? theme.primary_navy : "#173B67",
+  };
+}
 
 export async function generateMetadata({
   params,
@@ -27,7 +42,15 @@ export async function generateMetadata({
 
   const site = await fetchPublicBootstrapForMetadata(slug, previewToken);
   if (!site) {
-    return { title: "Institutional Website" };
+    return {
+      title: "School Website",
+      icons: {
+        icon: [{ url: "/favicon.ico" }],
+        shortcut: [{ url: "/favicon.ico" }],
+        apple: [{ url: "/favicon.ico" }],
+      },
+      appleWebApp: { capable: true, title: "School Website" },
+    };
   }
   const seo = site.seo_settings || {};
   const brand = site.brand_identity || {};
@@ -52,13 +75,12 @@ export async function generateMetadata({
     description,
     metadataBase: canonicalUrl ? new URL(canonicalUrl) : undefined,
     manifest: "/manifest.json",
-    icons: logoSrc
-      ? {
-          icon: [{ url: logoSrc, sizes: "any" }],
-          shortcut: [{ url: logoSrc, sizes: "any" }],
-          apple: [{ url: logoSrc, sizes: "any" }],
-        }
-      : undefined,
+    // Never inherit EducationOS icons on a tenant site; /favicon.ico resolves from this host.
+    icons: {
+      icon: [{ url: logoSrc || "/favicon.ico", sizes: "any" }],
+      shortcut: [{ url: logoSrc || "/favicon.ico", sizes: "any" }],
+      apple: [{ url: logoSrc || "/favicon.ico", sizes: "any" }],
+    },
     appleWebApp: {
       capable: true,
       statusBarStyle: "default",
