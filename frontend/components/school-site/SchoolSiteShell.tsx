@@ -82,7 +82,13 @@ export default function SchoolSiteShell({
   const themeBorder = sanitizeHexColor(theme.border_color, "#E5E9EF");
   const facebookHref = sanitizeSafeHttpUrl(brand.facebook_url);
   const youtubeHref = sanitizeSafeHttpUrl(brand.youtube_url);
-  const mapLinkHref = sanitizeSafeHttpUrl(brand.map_link);
+  const mapLinkHref =
+    sanitizeSafeHttpUrl(brand.map_link) ||
+    (brand.google_place_id
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(schoolName)}&query_place_id=${encodeURIComponent(String(brand.google_place_id))}`
+      : brand.address || brand.address_bn
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${schoolName}, ${brand.address || brand.address_bn}, Bangladesh`)}`
+        : null);
   const mapEmbedHref = sanitizeSafeHttpUrl(brand.map_embed_url, { httpsOnly: true });
   const schoolName = (isBn && brand.school_name_bn) || brand.school_name || "Institutional Website";
   const shortCode = brand.short_code || schoolName.slice(0, 2).toUpperCase();
