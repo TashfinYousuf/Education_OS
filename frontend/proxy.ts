@@ -105,7 +105,15 @@ export async function proxy(request: NextRequest) {
       res.headers.set("Vary", "Host, X-Forwarded-Host");
       return res;
     }
-    return NextResponse.next();
+    // Fail closed for custom domains: never fall through to the EducationOS platform
+    // homepage or platform manifest when tenant resolution is unavailable.
+    const unavailableUrl = request.nextUrl.clone();
+    unavailableUrl.pathname = "/domain-not-found";
+    const unavailable = NextResponse.rewrite(unavailableUrl, { status: 503 });
+    unavailable.headers.set("Cache-Control", "private, no-store, max-age=0");
+    unavailable.headers.set("Vary", "Host, X-Forwarded-Host");
+    unavailable.headers.set("Retry-After", "30");
+    return unavailable;
   }
 
   const resolved = lookup.data;
