@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
 import SchoolAdmissionsApplication from "@/components/school-site/SchoolAdmissionsApplication";
-import { fetchPublicBootstrap } from "@/lib/website-api";
+import { fetchPublicBootstrap, resolvePublicMediaUrl } from "@/lib/website-api";
 
 export const dynamic = "force-dynamic";
 
@@ -11,18 +12,39 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const site = await fetchPublicBootstrap(slug);
-  if (!site) return { title: "Online Admission Application" };
+  const hdrs = await headers();
+  const site = await fetchPublicBootstrap(slug, hdrs.get("x-educationos-preview-token"));
+  if (!site) return { title: "Online Admission Application", robots: { index: false, follow: false } };
   const name = site.brand_identity?.school_name || "School";
+  const title = `Online Admission Application | ${name}`;
+  const description = `Apply online to ${name}. The school will verify documents and fees before confirming admission.`;
+  const canonicalHost =
+    hdrs.get("x-educationos-canonical-host") ||
+    site.seo_settings?.canonical_domain ||
+    site.domain?.canonical_hostname;
+  const canonical = canonicalHost ? `https://${canonicalHost}/admissions/apply` : undefined;
+  const image = resolvePublicMediaUrl(
+    site.seo_settings?.og_image_url || site.brand_identity?.hero_image_url || site.brand_identity?.logo_url,
+    site.slug
+  );
   return {
-    title: `Online Admission Application | ${name}`,
-    description: `Submit an online admission application to ${name}. Final admission follows school verification and approval.`,
+    title,
+    description,
+    alternates: canonical ? { canonical } : undefined,
     robots: { index: false, follow: true },
     openGraph: {
-      title: `Online Admission Application | ${name}`,
-      description: `Apply online to ${name}. The school will verify documents and fees before confirming admission.`,
+      title,
+      description,
       type: "website",
+      url: canonical,
       siteName: name,
+      images: image ? [{ url: image, alt: name }] : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: image ? [image] : undefined,
     },
   };
 }
