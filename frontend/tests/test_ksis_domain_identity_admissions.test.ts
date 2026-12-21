@@ -15,6 +15,7 @@ describe("KSIS tenant identity isolation and admission conversion safeguards", (
     assert.match(source, /icons:/);
     assert.match(source, /appleWebApp:/);
     assert.match(source, /openGraph:/);
+    assert.match(source, /opengraph-image/);
     assert.match(source, /twitter:/);
     assert.match(source, /logoSrc/);
   });
