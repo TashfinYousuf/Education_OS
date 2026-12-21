@@ -47,7 +47,7 @@ describe("KSIS tenant identity isolation and admission conversion safeguards", (
     assert.match(source, /brand\.address_bn/);
     assert.match(source, /google\.com\/maps\/search/);
     assert.match(source, /sanitizeSafeHttpUrl\(brand\.map_link\)/);
-    assert.match(source, /23\\.4589905%2C91\\.1786901/);
+    assert.match(source, /23\.4589905%2C91\.1786901/);
   });
 
   it("keeps current inquiry explicitly separate from formal admission application", () => {

@@ -42,7 +42,7 @@ from fastapi import (
     status,
 )
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, text
+from sqlalchemy import func, or_, text
 from sqlalchemy.orm import Session
 
 from app.api.deps import (
@@ -1569,6 +1569,11 @@ def submit_public_admission_application(
     if not session or (session.start_date and session.start_date > today) or (session.end_date and session.end_date < today):
         raise HTTPException(status_code=409, detail="This admission session is no longer accepting applications.")
     admission_cfg = cfg.admission_sections if isinstance(cfg.admission_sections, dict) else {}
+    if not admission_cfg.get("online_application_enabled", True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Online admission applications are currently paused by this institution.",
+        )
     configured_classes = admission_cfg.get("eligible_classes")
     if not isinstance(configured_classes, list) or not configured_classes:
         configured_classes = list(session.class_fees.keys()) if isinstance(session.class_fees, dict) else []
@@ -1579,6 +1584,35 @@ def submit_public_admission_application(
 
     student_name = " ".join(payload.student_name.split())
     name_parts = student_name.split(" ", 1)
+    first_name = name_parts[0][:100]
+    last_name = (name_parts[1] if len(name_parts) > 1 else "-")[:100]
+
+    # Idempotent duplicate submission guard for identical active application
+    existing_app = (
+        db.query(AdmissionApplication)
+        .filter(
+            AdmissionApplication.tenant_id == str(tenant_id),
+            AdmissionApplication.session_id == session.id,
+            AdmissionApplication.class_name == class_name,
+            AdmissionApplication.guardian_phone == clean_phone,
+            AdmissionApplication.date_of_birth == payload.date_of_birth,
+            func.lower(AdmissionApplication.first_name) == first_name.lower(),
+            func.lower(AdmissionApplication.last_name) == last_name.lower(),
+            AdmissionApplication.status.in_(["SUBMITTED", "UNDER_REVIEW", "SHORTLISTED", "SELECTED", "ENROLLED"]),
+        )
+        .order_by(AdmissionApplication.created_at.desc())
+        .first()
+    )
+    if existing_app:
+        return {
+            "application_number": existing_app.application_number,
+            "status": existing_app.status,
+            "class_name": existing_app.class_name,
+            "academic_year": existing_app.academic_year,
+            "is_duplicate": True,
+            "message": "An active admission application for this student already exists. Use your application reference to track status.",
+        }
+
     year = str(session.academic_year or "2026").strip()[:20]
     application_number = None
     for _ in range(5):

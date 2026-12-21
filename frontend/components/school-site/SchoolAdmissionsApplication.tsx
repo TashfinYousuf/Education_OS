@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, Loader2, ShieldCheck } from "lucide-react";
 import { useLanguage } from "@/components/providers";
 import { resolveApiUrl } from "@/lib/api-client";
-import { trackSchoolConversion } from "@/lib/website-api";
+import { buildWhatsAppHref, trackSchoolConversion } from "@/lib/website-api";
 import type { PublicSiteBootstrap } from "@/lib/website-api";
+import { useSchoolSiteContext } from "@/components/school-site/SchoolSiteContext";
 
 type AdmissionSessionOption = {
   id: string;
@@ -63,8 +64,11 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
   const { language } = useLanguage();
   const isBn = language === "BN";
   const router = useRouter();
+  const { href } = useSchoolSiteContext(site.slug);
   const brand = site.brand_identity || {};
   const schoolName = (isBn && brand.school_name_bn) || brand.school_name || "School";
+  const helpPhone = brand.primary_phone || brand.backup_phone || "";
+  const helpWhatsapp = buildWhatsAppHref(brand.whatsapp_phone || brand.primary_phone);
   const [sessions, setSessions] = useState<AdmissionSessionOption[]>([]);
   const [applicationEnabled, setApplicationEnabled] = useState(false);
   const [form, setForm] = useState<ApplicationForm>(emptyForm);
@@ -296,17 +300,24 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
               {[[isBn ? "সেশন" : "Session", selectedSession?.session_name], [isBn ? "শ্রেণি" : "Class", form.class_name], [isBn ? "শিক্ষার্থী" : "Student", form.student_name], [isBn ? "জন্মতারিখ" : "Date of birth", form.date_of_birth], [isBn ? "অভিভাবক" : "Guardian", form.guardian_name], [isBn ? "সম্পর্ক" : "Relationship", form.guardian_relationship], [isBn ? "মোবাইল" : "Mobile", form.guardian_phone], [isBn ? "ঠিকানা" : "Address", form.present_address], [isBn ? "পূর্ববর্তী স্কুল" : "Previous school", form.previous_school || "—"]].map(([label, value]) => <div key={label}><p className="text-xs font-semibold text-slate-500">{label}</p><p className="mt-1 break-words font-semibold text-slate-800">{value}</p></div>)}
             </div>
             <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-4 text-sm leading-6 text-slate-700"><input className="mt-1 h-4 w-4 shrink-0 accent-[#477C68]" type="checkbox" checked={form.declaration_accepted} onChange={(e) => update("declaration_accepted", e.target.checked)} /><span>{isBn ? "আমি ঘোষণা করছি যে প্রদত্ত তথ্য আমার জানা মতে সঠিক এবং আমি শিক্ষার্থীর অভিভাবক/আইনগত দায়িত্বপ্রাপ্ত ব্যক্তি। *" : "I confirm that the information provided is accurate to the best of my knowledge and that I am the student's parent or legal guardian. *"}</span></label>
-            <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-4 text-sm leading-6 text-slate-700"><input className="mt-1 h-4 w-4 shrink-0 accent-[#477C68]" type="checkbox" checked={form.consent_to_contact} onChange={(e) => update("consent_to_contact", e.target.checked)} /><span>{isBn ? "ভর্তি আবেদন যাচাই ও পরবর্তী ধাপ জানাতে Kids Shine International School আমাকে ফোন বা WhatsApp-এ যোগাযোগ করতে পারবে। *" : "Kids Shine International School may contact me by phone or WhatsApp to review this application and explain the next steps. *"}</span></label>
+            <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-4 text-sm leading-6 text-slate-700"><input className="mt-1 h-4 w-4 shrink-0 accent-[#477C68]" type="checkbox" checked={form.consent_to_contact} onChange={(e) => update("consent_to_contact", e.target.checked)} /><span>{isBn ? `ভর্তি আবেদন যাচাই ও পরবর্তী ধাপ জানাতে ${schoolName} আমাকে ফোন বা WhatsApp-এ যোগাযোগ করতে পারবে। *` : `${schoolName} may contact me by phone or WhatsApp to review this application and explain the next steps. *`}</span></label>
             <p className="text-xs leading-5 text-slate-500">{isBn ? "আপনার আবেদন জমা হলেই ভর্তি নিশ্চিত হয় না। স্কুল কর্তৃপক্ষের যোগাযোগ, নথি ও ফি যাচাই এবং অনুমোদনের পর চূড়ান্ত ভর্তি সম্পন্ন হবে।" : "Submitting this application does not confirm admission. Final admission follows school contact, document and fee verification, and approval."}</p>
           </div>
         )}
 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
-          <button type="button" onClick={() => step === 0 ? router.push("/admissions") : setStep((v) => v - 1)} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700"><ArrowLeft size={16} />{isBn ? "পেছনে" : "Back"}</button>
+          <button type="button" onClick={() => step === 0 ? router.push(href("/admissions")) : setStep((v) => v - 1)} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700"><ArrowLeft size={16} />{isBn ? "পেছনে" : "Back"}</button>
           {step < 3 ? <button type="button" onClick={nextStep} className="inline-flex items-center gap-2 rounded-xl bg-[#173B67] px-6 py-3 text-sm font-bold text-white">{isBn ? "পরবর্তী ধাপ" : "Continue"}<ArrowRight size={16} /></button> : <button type="button" disabled={submitting} onClick={submitApplication} className="inline-flex items-center gap-2 rounded-xl bg-[#477C68] px-6 py-3 text-sm font-bold text-white disabled:opacity-60">{submitting ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}{isBn ? "আবেদন জমা দিন" : "Submit application"}</button>}
         </div>
       </section>
-      <p className="mt-5 text-center text-xs text-slate-500">{isBn ? "সহায়তা প্রয়োজন? " : "Need help? "}<a className="font-bold text-[#477C68] underline" href="tel:01971122084">01971122084</a> · <a className="font-bold text-[#477C68] underline" href="https://wa.me/8801705587837">WhatsApp</a></p>
+      {(helpPhone || helpWhatsapp) && (
+        <p className="mt-5 text-center text-xs text-slate-500">
+          {isBn ? "সহায়তা প্রয়োজন? " : "Need help? "}
+          {helpPhone && <a className="font-bold text-[#477C68] underline" href={`tel:${helpPhone}`}>{helpPhone}</a>}
+          {helpPhone && helpWhatsapp ? " · " : ""}
+          {helpWhatsapp && <a className="font-bold text-[#477C68] underline" href={helpWhatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+        </p>
+      )}
     </main>
   );
 }
