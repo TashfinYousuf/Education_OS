@@ -12,7 +12,7 @@ export async function GET(
   const site = await fetchPublicBootstrap(slug);
   const brand = site?.brand_identity || {};
   const logo = resolvePublicMediaUrl(
-    site?.seo_settings?.og_image_url || brand.logo_url,
+    brand.logo_url,
     slug
   );
 
