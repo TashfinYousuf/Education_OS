@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { fetchPublicBootstrap } from "@/lib/website-api";
+import { fetchPublicBootstrap, resolvePublicMediaUrl } from "@/lib/website-api";
 
 export const runtime = "edge";
 export const alt = "Official school website";
@@ -18,6 +18,7 @@ export default async function OpenGraphImage({
   const session = brand.academic_session || "Admissions";
   const phone = brand.primary_phone || "";
   const address = brand.address || brand.address_bn || "";
+  const logoSrc = resolvePublicMediaUrl(brand.logo_url, slug);
 
   return new ImageResponse(
     (
@@ -35,9 +36,19 @@ export default async function OpenGraphImage({
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
-          <div style={{ width: 82, height: 82, borderRadius: 41, background: "#D9A441", color: "#173B67", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 34, fontWeight: 900 }}>
-            {(name.match(/[A-Za-z]/g) || ["S", "C"]).slice(0, 2).join("").toUpperCase()}
-          </div>
+          {logoSrc ? (
+            <img
+              src={logoSrc}
+              width={82}
+              height={82}
+              alt={`${name} logo`}
+              style={{ width: 82, height: 82, objectFit: "contain", borderRadius: 18, background: "#FFFFFF", padding: 6 }}
+            />
+          ) : (
+            <div style={{ width: 82, height: 82, borderRadius: 41, background: "#D9A441", color: "#173B67", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 34, fontWeight: 900 }}>
+              {(name.match(/[A-Za-z]/g) || ["S", "C"]).slice(0, 2).join("").toUpperCase()}
+            </div>
+          )}
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <div style={{ fontSize: 22, color: "#F3CF7A", letterSpacing: 4, fontWeight: 700 }}>OFFICIAL SCHOOL WEBSITE</div>
             <div style={{ fontSize: 30, fontWeight: 800 }}>{name}</div>
