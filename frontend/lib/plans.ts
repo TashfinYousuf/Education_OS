@@ -117,10 +117,20 @@ export const APPROVED_PLANS: PlanItem[] = [
 // -----------------------------------------------------------------------------
 // Dynamic Pricing Engine (Stage 2)
 // Authoritative Client-Side Mirror & Calculator Helper
+// Synced with backend/app/services/pricing_engine.py
 // -----------------------------------------------------------------------------
 export const DYNAMIC_PRICING_VERSION = "2026.1-dynamic";
+export const IS_OWNER_APPROVED = false;
 export const BASE_PLATFORM_FEE_BDT = 1500;
 export const ANNUAL_DISCOUNT_PERCENT = 15;
+
+export const PRICING_GOVERNANCE = {
+  version: DYNAMIC_PRICING_VERSION,
+  isOwnerApproved: IS_OWNER_APPROVED,
+  status: IS_OWNER_APPROVED ? "OWNER_APPROVED" : "PENDING_OWNER_APPROVAL",
+  billingMode: "Mode A — Manual Bank / bKash TrxID Reconciliation (Pilot)",
+  pilotPolicy: "Approved pilot institutions operate under separate written complimentary pilot terms.",
+} as const;
 
 export interface ModuleItem {
   id: string;
@@ -335,7 +345,8 @@ export function calculateDynamicQuote(params: {
   const studentChargeBdt = calculateStudentCharge(studentCount);
 
   let modulesSubtotalBdt = 0;
-  for (const modId of params.selectedModules) {
+  const uniqueModules = Array.from(new Set(params.selectedModules));
+  for (const modId of uniqueModules) {
     if (OPTIONAL_MODULES[modId]) {
       modulesSubtotalBdt += OPTIONAL_MODULES[modId].priceMonthlyBdt;
     }
@@ -349,7 +360,8 @@ export function calculateDynamicQuote(params: {
     }
   }
 
-  const monthlyGrossBdt = basePlatformFeeBdt + studentChargeBdt + modulesSubtotalBdt + addonsSubtotalBdt;
+  const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+  const monthlyGrossBdt = round2(basePlatformFeeBdt + studentChargeBdt + modulesSubtotalBdt + addonsSubtotalBdt);
   const isAnnual = billingCycle === "annual";
   const billingPeriodMonths = isAnnual ? 12 : 1;
   const discountPercent = isAnnual ? ANNUAL_DISCOUNT_PERCENT : 0;
@@ -358,12 +370,12 @@ export function calculateDynamicQuote(params: {
   let totalDueBdt = monthlyGrossBdt;
 
   if (isAnnual) {
-    const annualGross = monthlyGrossBdt * 12;
-    discountAmountBdt = Math.round(annualGross * (discountPercent / 100));
-    totalDueBdt = annualGross - discountAmountBdt;
+    const annualGross = round2(monthlyGrossBdt * 12);
+    discountAmountBdt = round2(annualGross * (discountPercent / 100));
+    totalDueBdt = round2(annualGross - discountAmountBdt);
   }
 
-  let monthlyNetBdt = Math.round(totalDueBdt / billingPeriodMonths);
+  let monthlyNetBdt = round2(totalDueBdt / billingPeriodMonths);
 
   if (isPilot) {
     totalDueBdt = 0;
@@ -384,7 +396,7 @@ export function calculateDynamicQuote(params: {
     monthlyNetBdt,
     totalDueBdt,
     billingPeriodMonths,
-    selectedModules: params.selectedModules,
+    selectedModules: uniqueModules,
     selectedAddons,
     isPilot
   };

@@ -2,154 +2,189 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { 
-  ArrowRight, 
-  Sparkles, 
-  School, 
-  ShieldCheck, 
-  Database, 
-  Cpu, 
-  Zap, 
-  CheckCircle2, 
-  Clock, 
-  FileSpreadsheet, 
-  Smartphone, 
-  Lock, 
+import {
+  ArrowRight,
+  Sparkles,
+  ShieldCheck,
+  Cpu,
+  CheckCircle2,
+  Clock,
+  FileSpreadsheet,
+  Smartphone,
   ChevronDown,
   ChevronUp,
   Layers,
-  GraduationCap
+  GraduationCap,
+  Globe,
+  Building2,
+  Lock,
+  ClipboardCheck,
+  Calculator,
 } from "lucide-react";
 import PublicNavbar from "@/components/public/PublicNavbar";
 import PublicFooter from "@/components/public/PublicFooter";
 import PersonaSelector from "@/components/public/PersonaSelector";
-import PricingTable from "@/components/public/PricingTable";
 import RoiCalculator from "@/components/public/RoiCalculator";
 import PublicSupportAssistant from "@/components/public/PublicSupportAssistant";
 import { useLanguage } from "@/components/providers";
+import { PRICING_GOVERNANCE } from "@/lib/plans";
 
 export default function HomePage() {
   const { t, language } = useLanguage();
+  const isBn = language === "BN";
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const faqs = [
     {
-      q: language === "EN" 
-        ? "How does EducationOS enforce tenant data isolation between schools?" 
-        : "এডুকেশন ওএস কীভাবে বিভিন্ন স্কুলের ডেটা আলাদা ও নিরাপদ রাখে?",
-      a: language === "EN"
-        ? "EducationOS implements PostgreSQL Row Level Security (RLS) directly at the database engine level. Every database query automatically applies tenant context. One school's administrators, teachers, or students can never query, read, or mutate another school's data."
-        : "এডুকেশন ওএস ডাটাবেজ স্তরে পোস্টগ্রেসকুএল রো লেভেল সিকিউরিটি (RLS) প্রয়োগ করে। প্রতিটি কোয়েরিতে স্বয়ংক্রিয়ভাবে স্কুলের আইডি ভ্যালিডেট করা হয়। ফলে এক স্কুলের অ্যাডমিন, শিক্ষক বা শিক্ষার্থী কখনোই অন্য স্কুলের ডেটা দেখতে বা পরিবর্তন করতে পারে না।"
+      q: isBn
+        ? "এডুকেশন ওএস কীভাবে বিভিন্ন প্রতিষ্ঠানের ডেটা আলাদা ও নিরাপদ রাখে?"
+        : "How does EducationOS isolate data between different institutions?",
+      a: isBn
+        ? "এডুকেশন ওএস ডাটাবেজ স্তরে পোস্টগ্রেসকুএল রো লেভেল সিকিউরিটি (RLS) এবং ব্যাকএন্ড সার্ভার-সাইড টেন্যান্ট যাচাইকরণ প্রয়োগ করে। প্রতিটি প্রমাণীকৃত অনুরোধ নির্দিষ্ট প্রতিষ্ঠানের টেন্যান্ট স্কোপে সীমাবদ্ধ থাকে।"
+        : "EducationOS applies PostgreSQL Row Level Security (RLS) alongside server-side tenant authorization and role-based access control. Authenticated requests are scoped strictly to the user's authorized institution.",
     },
     {
-      q: language === "EN"
-        ? "Does the system support Bangladesh NCTB curriculum grading rules?"
-        : "সিস্টেমটি কি বাংলাদেশ এনসিটিবি কারিকুলাম ও গ্রেডিং নিয়ম সমর্থন করে?",
-      a: language === "EN"
-        ? "Yes. EducationOS includes a dedicated NCTB evaluation engine supporting official 7-tier letter grades (A+, A, A-, B, C, D, F), pass/fail mark boundaries, continuous assessment weightage, and instant generation of formatted A4 terminal report cards."
-        : "হ্যাঁ। এডুকেশন ওএসে অফিসিয়াল এনসিটিবি ৭-স্তরের লেটার গ্রেড (A+, A, A-, B, C, D, F), পাস/ফেল সীমানা, ধারাবাহিক মূল্যায়ন (CA) এবং তাৎক্ষণিক এ৪ সাইজ টার্মিনাল প্রগ্রেস রিপোর্ট কার্ড প্রিন্ট করার পূর্ণ সুবিধা রয়েছে।"
+      q: isBn
+        ? "সিস্টেমটি কি বাংলাদেশ এনসিটিবি কারিকুলাম ও গ্রেডিং নিয়ম সমর্থন করে?"
+        : "Does EducationOS support Bangladesh NCTB curriculum grading rules?",
+      a: isBn
+        ? "হ্যাঁ। এডুকেশন ওএসে ক্লাস ১ থেকে ১২ পর্যন্ত কনফিগারযোগ্য এনসিটিবি ৭-স্তরের লেটার গ্রেড (A+, A, A-, B, C, D, F), পাস/ফেল সীমা এবং প্রিন্ট-উপযোগী এ৪ রিপোর্ট কার্ড তৈরির ব্যবস্থা রয়েছে।"
+        : "Yes. EducationOS supports Class 1–12 academic structures, configurable NCTB 7-tier letter grades (A+ through F), pass/fail thresholds, and printable A4 terminal report cards.",
     },
     {
-      q: language === "EN"
-        ? "Can teachers take attendance and record grades without internet connectivity?"
-        : "শিক্ষকরা কি ইন্টারনেট সংযোগ ছাড়া হাজিরা ও মূল্যায়ন রেকর্ড করতে পারবেন?",
-      a: language === "EN"
-        ? "Yes. EducationOS is built as an offline-first Progressive Web App (PWA). Attendance records and teacher diary logs are safely stored in local browser storage (IndexedDB) and automatically synchronize when mobile or Wi-Fi connectivity is restored."
-        : "হ্যাঁ। এডুকেশন ওএস একটি অফলাইন-ফার্স্ট প্রগ্রেসিভ ওয়েব অ্যাপ (PWA)। ইন্টারনেট না থাকলেও লোকাল স্টোরেজে (IndexedDB) হাজিরা ও শিক্ষক ডায়েরির তথ্য জমা থাকে এবং নেটওয়ার্ক পাওয়ার সাথে সাথে নিরাপদে ক্লাউডে সিঙ্ক হয়ে যায়।"
+      q: isBn
+        ? "ইন্টারনেট সংযোগ সাময়িকভাবে বিচ্ছিন্ন হলে কি হাজিরা রেকর্ড করা যাবে?"
+        : "Can teachers record attendance during temporary internet outages?",
+      a: isBn
+        ? "হ্যাঁ। প্রগ্রেসিভ ওয়েব অ্যাপ (PWA) হিসেবে হাজিরা ফর্মে লোকাল ব্রাউজার কিউইং (IndexedDB) সুবিধা রয়েছে, যা সংযোগ ফিরে এলে সার্ভারে সিঙ্ক করা যায়।"
+        : "Yes. As a Progressive Web App (PWA), the attendance module supports local browser queuing (IndexedDB) so roll call entries can be synchronized once connectivity is restored.",
     },
     {
-      q: language === "EN"
-        ? "How does the negative marking system work for coaching model tests?"
-        : "কোচিংয়ের মডেল টেস্টের জন্য নেগেটিভ মার্কিং কীভাবে কাজ করে?",
-      a: language === "EN"
-        ? "For coaching academies and university admission test batches, AcademyOS supports configurable negative marking (e.g., -0.25 marks per incorrect MCQ answer), instant percentile computation, and central merit ranking lists."
-        : "কোচিং একাডেমি ও বিশ্ববিদ্যালয় ভর্তি পরীক্ষার ব্যাচের জন্য প্রতিটি ভুল উত্তরের বিপরীতে কাস্টমাইজযোগ্য নেগেটিভ মার্কিং (যেমন -০.২৫), তাৎক্ষণিক পার্সেন্টাইল হিসাব ও কেন্দ্রীয় মেধা তালিকা প্রকাশের ব্যবস্থা রয়েছে।"
+      q: isBn
+        ? "কোচিং ও মডেল টেস্টের জন্য নেগেটিভ মার্কিং কীভাবে কাজ করে?"
+        : "How does negative marking work for coaching model tests?",
+      a: isBn
+        ? "একাডেমি ওএস ওয়ার্কস্পেসে লাইভ এমসিকিউ পরীক্ষার জন্য কনফিগারযোগ্য নেগেটিভ মার্কিং (যেমন -০.২৫), মেধা তালিকা ও ফলাফল বিশ্লেষণ সুবিধা রয়েছে।"
+        : "Within the AcademyOS workspace, timed online MCQ assessments support configurable negative marking (for example, -0.25 per incorrect response) and automated merit ranking lists.",
     },
     {
-      q: language === "EN"
-        ? "Does EducationOS monetize or advertise against student or guardian data?"
-        : "এডুকেশন ওএস কি শিক্ষার্থী বা অভিভাবকের ডেটা বিজ্ঞাপনে ব্যবহার করে?",
-      a: language === "EN"
-        ? "Never. EducationOS maintains a strict zero-third-party-monetization policy. Student, teacher, and guardian personal information is owned entirely by the institution. We never sell, license, or target ads using student records."
-        : "কখনোই নয়। এডুকেশন ওএস কঠোরভাবে জিরো-মনিটাইজেশন নীতি অনুসরণ করে। শিক্ষার্থীর তথ্য, অভিভাবকের নম্বর এবং শিক্ষকদের রেকর্ড সম্পূর্ণভাবে প্রতিষ্ঠানের নিজস্ব সম্পত্তি। আমরা কখনোই কোনো তৃতীয় পক্ষের কাছে ডেটা বিক্রি বা বিজ্ঞাপন দিই না।"
+      q: isBn
+        ? "এডুকেশন ওএস কি শিক্ষার্থী বা অভিভাবকের ডেটা বিজ্ঞাপনে ব্যবহার করে?"
+        : "Does EducationOS sell or use student or guardian data for advertising?",
+      a: isBn
+        ? "না। এডুকেশন ওএস শিক্ষার্থী, অভিভাবক বা শিক্ষকদের ব্যক্তিগত তথ্য কোনো তৃতীয় পক্ষের কাছে বিক্রি করে না এবং বিজ্ঞাপন ট্র্যাকিংয়ের জন্য ব্যবহার করে না।"
+        : "No. EducationOS does not sell, license, or broker student, guardian, or staff personal data, and does not run third-party advertising trackers inside institutional portals.",
     },
     {
-      q: language === "EN"
-        ? "Can an institution start with a free trial without adding payment details?"
-        : "পেমেন্ট তথ্য ছাড়া কি প্রতিষ্ঠান ফ্রি ট্রায়াল শুরু করতে পারে?",
-      a: language === "EN"
-        ? "Yes. Every institution can activate a 14-day free trial on the Starter or Growth tier without providing a credit card or payment authorization. Institutional data remains preserved when upgrading to an active plan."
-        : "হ্যাঁ। যেকোনো শিক্ষাপ্রতিষ্ঠান কোনো ক্রেডিট কার্ড বা পেমেন্ট ছাড়াই ১৪ দিনের পূর্ণ ফ্রি ট্রায়াল চালু করতে পারে। পেইড প্ল্যানে আপগ্রেড করার সময় প্রতিষ্ঠানের সমস্ত ডেটা অক্ষত ও সংরক্ষিত থাকে।"
-    }
+      q: isBn
+        ? "মূল্য নির্ধারণ ও অনবোর্ডিং প্রক্রিয়া কীভাবে কাজ করে?"
+        : "How do commercial pricing, pilots, and onboarding work?",
+      a: isBn
+        ? "আমাদের ইন্টারেক্টিভ ক্যালকুলেটরে শিক্ষার্থী সংখ্যা ও মডিউল অনুযায়ী খসড়া ব্যয় হিসাব দেখা যায়। চূড়ান্ত বাণিজ্যিক মূল্য ও পাইলট শর্তাবলি অনবোর্ডিংয়ের সময় লিখিত প্রস্তাবনার মাধ্যমে নিশ্চিত করা হয়।"
+        : "Institutions can explore capacity- and module-based draft estimates in our interactive calculator. Final commercial pricing, onboarding timelines, and any approved pilot terms are confirmed in writing prior to billing.",
+    },
+  ];
+
+  const onboardingSteps = [
+    {
+      step: "01",
+      title: isBn ? "চাহিদা ও ডেমো পর্যালোচনা" : "Discovery & Walkthrough",
+      desc: isBn
+        ? "আপনার প্রতিষ্ঠান (স্কুল, কলেজ বা কোচিং), শিক্ষার্থী সংখ্যা ও প্রয়োজনীয় মডিউল নির্ধারণ।"
+        : "Review your academic structure (School, College, or Academy), student volume, and required modules.",
+    },
+    {
+      step: "02",
+      title: isBn ? "টেন্যান্ট ও একাডেমিক সেটআপ" : "Tenant & Academic Setup",
+      desc: isBn
+        ? "আলাদা টেন্যান্ট ওয়ার্কস্পেস, ক্লাস-সেকশন, ফি কাঠামো এবং প্রাতিষ্ঠানিক ওয়েবসাইট কনফিগারেশন।"
+        : "Provision your isolated tenant workspace, classes, sections, fee structures, and institutional website.",
+    },
+    {
+      step: "03",
+      title: isBn ? "স্টাফ ও শিক্ষার্থী অনবোর্ডিং" : "Staff & Portal Activation",
+      desc: isBn
+        ? "ভূমিকা-ভিত্তিক অ্যাকাউন্ট (অ্যাডমিন, শিক্ষক, শিক্ষার্থী, অভিভাবক) এবং নিরাপদ অ্যাক্টিভেশন।"
+        : "Onboard administrators, teachers, students, and guardians with role-scoped access and activation invites.",
+    },
+    {
+      step: "04",
+      title: isBn ? "লাইভ পরিচালনা ও সহায়তা" : "Go-Live & Ongoing Support",
+      desc: isBn
+        ? "দৈনন্দিন হাজিরা, ফি রসিদ, পরীক্ষা এবং পাবলিক নোটিশ বোর্ড পরিচালনা শুরু করুন।"
+        : "Launch daily attendance, fee receipting, examinations, and unified public website publishing.",
+    },
   ];
 
   return (
     <div className="min-h-screen bg-slate-950 text-white font-sans selection:bg-indigo-500/30">
-      {/* Top Navigation */}
       <PublicNavbar />
 
       {/* ================= 1. HERO SECTION ================= */}
-      <section className="relative pt-36 pb-20 md:pt-44 md:pb-32 px-4 sm:px-6 lg:px-8 overflow-hidden">
-        {/* Ambient Glows */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-gradient-to-tr from-indigo-600/20 via-blue-600/15 to-purple-600/10 blur-[130px] rounded-full pointer-events-none" />
+      <section className="relative pt-32 pb-20 md:pt-44 md:pb-28 px-4 sm:px-6 lg:px-8 overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] h-[320px] bg-gradient-to-tr from-indigo-600/20 via-blue-600/15 to-emerald-500/10 blur-[120px] rounded-full pointer-events-none"
+        />
 
         <div className="max-w-5xl mx-auto text-center relative z-10">
-          {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold mb-8 shadow-inner">
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold mb-7">
             <Sparkles size={14} className="text-indigo-400" />
             <span>{t("hero.badge")}</span>
           </div>
 
-          {/* Main Headline */}
           <h1 className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight text-white mb-6 leading-[1.1]">
-            The Operating System for{" "}
-            <span className="bg-gradient-to-r from-indigo-400 via-blue-400 to-indigo-300 bg-clip-text text-transparent">
-              Modern Education
-            </span>
+            {isBn ? (
+              t("hero.title")
+            ) : (
+              <>
+                The Operating Platform for{" "}
+                <span className="bg-gradient-to-r from-indigo-400 via-blue-400 to-emerald-300 bg-clip-text text-transparent">
+                  Modern Institutions
+                </span>
+              </>
+            )}
           </h1>
 
-          {/* Subtitle */}
           <p className="text-base sm:text-lg md:text-xl text-slate-300 mb-10 max-w-3xl mx-auto leading-relaxed">
             {t("hero.subtitle")}
           </p>
 
-          {/* Dual CTAs */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-14">
             <Link
               href="/onboard"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl text-base font-bold text-white bg-gradient-to-r from-indigo-600 via-indigo-500 to-blue-600 hover:from-indigo-500 hover:to-blue-500 shadow-xl shadow-indigo-600/30 transition-all hover:scale-[1.02] active:scale-[0.98]"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl text-base font-bold text-white bg-gradient-to-r from-indigo-600 via-indigo-500 to-blue-600 hover:from-indigo-500 hover:to-blue-500 shadow-xl shadow-indigo-600/25 transition-colors"
             >
               <span>{t("hero.ctaTrial")}</span>
               <ArrowRight size={18} />
             </Link>
             <Link
-              href="/solutions"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl text-base font-bold text-slate-300 bg-slate-900/80 hover:bg-slate-800 border border-slate-800 transition-colors"
+              href="/features"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl text-base font-bold text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700 transition-colors"
             >
-              <span>{t("hero.ctaExplore")}</span>
+              <span>{isBn ? "প্ল্যাটফর্মের সুবিধাসমূহ দেখুন" : "Explore Platform Capabilities"}</span>
             </Link>
           </div>
 
-          {/* Trust Badges Bar */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-4xl mx-auto pt-6 border-t border-slate-900 text-xs font-medium text-slate-400">
-            <div className="flex items-center justify-center gap-2 p-3 rounded-xl bg-slate-900/40 border border-slate-800/60">
-              <CheckCircle2 size={16} className="text-emerald-400" />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-4xl mx-auto pt-6 border-t border-slate-900 text-xs font-medium text-slate-300">
+            <div className="flex items-center justify-center gap-2 p-3 rounded-xl bg-slate-900/50 border border-slate-800">
+              <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
               <span>{t("hero.trustCurriculum")}</span>
             </div>
-            <div className="flex items-center justify-center gap-2 p-3 rounded-xl bg-slate-900/40 border border-slate-800/60">
-              <ShieldCheck size={16} className="text-indigo-400" />
+            <div className="flex items-center justify-center gap-2 p-3 rounded-xl bg-slate-900/50 border border-slate-800">
+              <ShieldCheck size={16} className="text-indigo-400 shrink-0" />
               <span>{t("hero.trustRls")}</span>
             </div>
-            <div className="flex items-center justify-center gap-2 p-3 rounded-xl bg-slate-900/40 border border-slate-800/60">
-              <Smartphone size={16} className="text-blue-400" />
+            <div className="flex items-center justify-center gap-2 p-3 rounded-xl bg-slate-900/50 border border-slate-800">
+              <Smartphone size={16} className="text-blue-400 shrink-0" />
               <span>{t("hero.trustOffline")}</span>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ================= 2. PERSONA SELECTOR ================= */}
-      <section id="solutions" className="py-24 px-4 sm:px-6 lg:px-8 bg-slate-950/60 border-t border-slate-900">
+      {/* ================= 2. INSTITUTION PERSONA SELECTOR ================= */}
+      <section id="solutions" className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-950/60 border-t border-slate-900">
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-12">
             <h2 className="text-3xl sm:text-4xl font-extrabold text-white mb-3">
@@ -164,139 +199,276 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ================= 3. CORE CAPABILITIES SHOWCASE ================= */}
-      <section className="py-24 px-4 sm:px-6 lg:px-8 border-t border-slate-900">
+      {/* ================= 3. CORE PLATFORM CAPABILITIES ================= */}
+      <section className="py-20 px-4 sm:px-6 lg:px-8 border-t border-slate-900">
         <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-16">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-semibold mb-3">
+          <div className="text-center mb-14">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs font-semibold mb-3">
               <Layers size={14} />
-              <span>Unified Platform Capabilities</span>
+              <span>{isBn ? "সমন্বিত প্ল্যাটফর্ম কাঠামো" : "Unified Platform Capabilities"}</span>
             </div>
             <h2 className="text-3xl sm:text-5xl font-extrabold text-white mb-4">
-              Everything Your Institution Needs
+              {isBn ? "একটি প্ল্যাটফর্মে সম্পূর্ণ প্রাতিষ্ঠানিক পরিচালনা" : "Everything Your Institution Runs On"}
             </h2>
             <p className="text-slate-400 text-base max-w-2xl mx-auto">
-              Built specifically to eliminate operational fragmentation across Bangladesh academic entities.
+              {isBn
+                ? "ভর্তি, হাজিরা, ফি হিসাব, পরীক্ষা, অভিভাবক পোর্টাল এবং প্রতিষ্ঠানের নিজস্ব ওয়েবসাইট—সবকিছু একক ডাটাবেজে সমন্বিত।"
+                : "Admissions, attendance, fees, examinations, guardian portals, and your institution's public website—unified on a single source of truth."}
             </p>
           </div>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {/* Card 1 */}
-            <div className="p-8 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-indigo-500/40 transition-colors space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
-                <Clock size={24} />
+            <div className="p-7 rounded-3xl bg-slate-900/60 border border-slate-800 space-y-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+                <Clock size={22} />
               </div>
-              <h3 className="text-xl font-bold text-white">Attendance & WhatsApp Alerts</h3>
+              <h3 className="text-lg font-bold text-white">
+                {isBn ? "হাজিরা ও অভিভাবক যোগাযোগ" : "Digital Attendance & Parent Alerts"}
+              </h3>
               <p className="text-sm text-slate-400 leading-relaxed">
-                1-tap digital roll call from mobile or tablet. Instantly dispatches automated arrival and absent notices to parents via WhatsApp or SMS.
+                {isBn
+                  ? "ওয়েব ও মোবাইল পিডব্লিউএ-তে দ্রুত হাজিরা গ্রহণ, অফলাইন কিউইং এবং কনফিগারযোগ্য এসএমএস ও ইমেইল নোটিফিকেশন।"
+                  : "1-tap web and mobile PWA roll call with offline browser queuing and configurable SMS/Email guardian notification workflows."}
               </p>
             </div>
 
-            {/* Card 2 */}
-            <div className="p-8 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-indigo-500/40 transition-colors space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
-                <FileSpreadsheet size={24} />
+            <div className="p-7 rounded-3xl bg-slate-900/60 border border-slate-800 space-y-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+                <FileSpreadsheet size={22} />
               </div>
-              <h3 className="text-xl font-bold text-white">Fee Ledgers & Cash Receipts</h3>
+              <h3 className="text-lg font-bold text-white">
+                {isBn ? "ফি ব্যবস্থাপনা ও আর্থিক রসিদ" : "Fee Ledgers & Payment Reconciliation"}
+              </h3>
               <p className="text-sm text-slate-400 leading-relaxed">
-                Prevents cash leakages with double-entry accounting. Supports cash counter receipts, bKash payments, monthly installments, and waiver approvals.
+                {isBn
+                  ? "শ্রেণিভিত্তিক ফি ইনভয়েস, ডুয়াল-কপি রসিদ, ছাড় ব্যবস্থাপনা এবং ব্যাংক বা বিকাশ TrxID যাচাইকরণ।"
+                  : "Structured student fee invoicing, printable receipts, waiver tracking, and manual bank or bKash TrxID reconciliation."}
               </p>
             </div>
 
-            {/* Card 3 */}
-            <div className="p-8 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-indigo-500/40 transition-colors space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
-                <GraduationCap size={24} />
+            <div className="p-7 rounded-3xl bg-slate-900/60 border border-slate-800 space-y-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
+                <GraduationCap size={22} />
               </div>
-              <h3 className="text-xl font-bold text-white">NCTB Evaluation & Report Cards</h3>
+              <h3 className="text-lg font-bold text-white">
+                {isBn ? "এনসিটিবি মূল্যায়ন ও রিপোর্ট কার্ড" : "Examinations & NCTB Grading"}
+              </h3>
               <p className="text-sm text-slate-400 leading-relaxed">
-                Configurable GPA assessment strictly aligned with Bangladesh National Curriculum guidelines. Generates print-ready A4 terminal report cards.
+                {isBn
+                  ? "ক্লাস ১ থেকে ১২-এর এনসিটিবি গ্রেডিং, ট্যাবুলেশন শিট, প্রিন্ট-উপযোগী এ৪ রিপোর্ট কার্ড এবং লাইভ এমসিকিউ মূল্যায়ন।"
+                  : "Configurable Class 1–12 NCTB GPA calculation, printable A4 report cards, and timed online MCQ exams with negative marking."}
               </p>
             </div>
 
-            {/* Card 4 */}
-            <div className="p-8 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-indigo-500/40 transition-colors space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-purple-500/10 text-purple-400 flex items-center justify-center">
-                <Cpu size={24} />
+            <div className="p-7 rounded-3xl bg-slate-900/60 border border-slate-800 space-y-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-purple-500/10 text-purple-400 flex items-center justify-center">
+                <Cpu size={22} />
               </div>
-              <h3 className="text-xl font-bold text-white">AI Voice-to-Diary Copilot</h3>
+              <h3 className="text-lg font-bold text-white">
+                {isBn ? "শিক্ষক-পর্যালোচিত এআই সহায়তা" : "Human-Reviewed AI Workflows"}
+              </h3>
               <p className="text-sm text-slate-400 leading-relaxed">
-                Teachers speak their daily classroom progress in Bengali or English; AI parses topics, homework, and syllabus completion with Human-in-the-Loop review.
+                {isBn
+                  ? "ভয়েস-টু-ডায়েরি খসড়া, প্রশ্নপত্র তৈরিতে এআই সহায়তা এবং কারিকুলাম ডকুমেন্ট সার্চ—প্রতিটি ধাপে শিক্ষকের অনুমোদনসহ।"
+                  : "Teacher Voice-to-Diary drafting, AI-assisted question paper composition, and curriculum RAG—always subject to human teacher review."}
               </p>
             </div>
 
-            {/* Card 5 */}
-            <div className="p-8 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-indigo-500/40 transition-colors space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center">
-                <Zap size={24} />
+            <div className="p-7 rounded-3xl bg-slate-900/60 border border-slate-800 space-y-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center">
+                <Globe size={22} />
               </div>
-              <h3 className="text-xl font-bold text-white">Live MCQ & Negative Marking</h3>
+              <h3 className="text-lg font-bold text-white">
+                {isBn ? "প্রাতিষ্ঠানিক ওয়েবসাইট ও সিএমএস" : "Institutional Website & CMS"}
+              </h3>
               <p className="text-sm text-slate-400 leading-relaxed">
-                High-concurrency model tests for university admission coaching with -0.25 negative marking, instant percentiles, and central merit ranking lists.
+                {isBn
+                  ? "প্রতিষ্ঠানের নিজস্ব ডোমেইন, দ্বিভাষিক নোটিশ বোর্ড, ভর্তি অনুসন্ধান ফর্ম, গ্যালারি এবং রিভিশন হিস্ট্রি সরাসরি ড্যাশবোর্ড থেকে নিয়ন্ত্রিত।"
+                  : "Custom-domain institutional website, bilingual notice board, admission inquiry CRM, gallery, and revision-controlled publishing."}
               </p>
             </div>
 
-            {/* Card 6 */}
-            <div className="p-8 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-indigo-500/40 transition-colors space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center">
-                <ShieldCheck size={24} />
+            <div className="p-7 rounded-3xl bg-slate-900/60 border border-slate-800 space-y-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center">
+                <ShieldCheck size={22} />
               </div>
-              <h3 className="text-xl font-bold text-white">PostgreSQL RLS Security</h3>
+              <h3 className="text-lg font-bold text-white">
+                {isBn ? "নিরাপত্তা, আরএলএস ও অডিট লগ" : "Security, RBAC & Audit Logs"}
+              </h3>
               <p className="text-sm text-slate-400 leading-relaxed">
-                Enterprise security with kernel-level Row Level Security. Guarantees zero cross-institution data leakage and immutable audit logging.
+                {isBn
+                  ? "পোস্টগ্রেসকুএল রো লেভেল সিকিউরিটি (RLS), ভূমিকা-ভিত্তিক অনুমোদন এবং প্রশাসনিক ও আর্থিক কার্যক্রমের অডিট লগ।"
+                  : "Multi-tenant data isolation using PostgreSQL Row Level Security (RLS), role-based authorization, and structured administrative audit logs."}
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ================= 4. PRICING & ROI CALCULATOR SECTION ================= */}
-      <section className="py-24 px-4 sm:px-6 lg:px-8 bg-slate-950/40 border-t border-slate-900">
-        <div className="max-w-7xl mx-auto space-y-20">
-          <div className="text-center">
-            <h2 className="text-3xl sm:text-5xl font-extrabold text-white mb-3">
-              {t("pricing.title")}
-            </h2>
-            <p className="text-slate-400 text-base max-w-2xl mx-auto">
-              {t("pricing.subtitle")}
-            </p>
-          </div>
-
-          {/* Pricing Grid */}
-          <PricingTable />
-
-          <div className="text-center pt-2">
-            <Link
-              href="/pricing"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-slate-900 border border-slate-800 text-indigo-400 hover:text-white hover:border-slate-700 text-sm font-semibold transition-all hover:scale-[1.02]"
-            >
-              <span>{language === "EN" ? "View Full Pricing Matrix, Add-ons & Capacity Breakdown" : "সম্পূর্ণ প্রাইসিং ম্যাট্রিক্স ও এড-অন তালিকা দেখুন"}</span>
-              <ArrowRight size={16} />
-            </Link>
-          </div>
-
-          {/* ROI Calculator */}
-          <div className="pt-10">
-            <RoiCalculator />
-          </div>
-        </div>
-      </section>
-
-      {/* ================= 5. FAQ SECTION ================= */}
-      <section className="py-24 px-4 sm:px-6 lg:px-8 border-t border-slate-900">
-        <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-16">
+      {/* ================= 4. SCHOOLOS VS ACADEMYOS VS UNIFIED WORKSPACE ================= */}
+      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-900/30 border-t border-slate-900">
+        <div className="max-w-7xl mx-auto space-y-12">
+          <div className="text-center max-w-3xl mx-auto">
             <h2 className="text-3xl sm:text-4xl font-extrabold text-white mb-3">
-              {language === "EN" ? "Frequently Asked Questions" : "সাধারণ জিজ্ঞাসা ও প্রশ্নোত্তর"}
+              {isBn
+                ? "স্কুল ওএস, একাডেমি ওএস এবং সমন্বিত ওয়ার্কস্পেস"
+                : "SchoolOS vs. AcademyOS vs. Unified Workspace"}
             </h2>
             <p className="text-slate-400 text-sm sm:text-base">
-              {language === "EN"
-                ? "Clear answers regarding technology, data privacy, and institutional migration."
-                : "প্রযুক্তি, ডেটা নিরাপত্তা ও প্রতিষ্ঠান পরিচালনা সম্পর্কিত প্রয়োজনীয় তথ্যাদি।"}
+              {isBn
+                ? "একই প্রতিষ্ঠানের ভেতর আনুষ্ঠানিক বিদ্যালয় ও কোচিং ব্যাচ আলাদা নীতিমালা ও হিসাবে পরিচালনা করুন।"
+                : "Keep formal K-12 academics and competitive batch operations cleanly separated—or combine them under one institutional roof."}
             </p>
           </div>
 
-          <div className="space-y-4">
+          <div className="grid md:grid-cols-3 gap-6">
+            <div className="p-7 rounded-3xl bg-slate-900/70 border border-slate-800 space-y-4">
+              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-400">
+                <Building2 size={15} />
+                <span>SchoolOS</span>
+              </div>
+              <h3 className="text-xl font-bold text-white">Formal K-12 &amp; Colleges</h3>
+              <ul className="space-y-2.5 text-sm text-slate-300">
+                <li className="flex items-start gap-2"><CheckCircle2 size={15} className="text-emerald-400 shrink-0 mt-0.5" /><span>Class 1–12 academic sessions, sections &amp; shifts</span></li>
+                <li className="flex items-start gap-2"><CheckCircle2 size={15} className="text-emerald-400 shrink-0 mt-0.5" /><span>NCTB grading, mark sheets &amp; A4 report cards</span></li>
+                <li className="flex items-start gap-2"><CheckCircle2 size={15} className="text-emerald-400 shrink-0 mt-0.5" /><span>Guardian portal &amp; unified institutional website</span></li>
+              </ul>
+            </div>
+
+            <div className="p-7 rounded-3xl bg-slate-900/70 border border-slate-800 space-y-4">
+              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-400">
+                <GraduationCap size={15} />
+                <span>AcademyOS</span>
+              </div>
+              <h3 className="text-xl font-bold text-white">Coaching &amp; Model Tests</h3>
+              <ul className="space-y-2.5 text-sm text-slate-300">
+                <li className="flex items-start gap-2"><CheckCircle2 size={15} className="text-emerald-400 shrink-0 mt-0.5" /><span>Batch enrollment &amp; shift-based timetables</span></li>
+                <li className="flex items-start gap-2"><CheckCircle2 size={15} className="text-emerald-400 shrink-0 mt-0.5" /><span>Live MCQ exams with configurable negative marking</span></li>
+                <li className="flex items-start gap-2"><CheckCircle2 size={15} className="text-emerald-400 shrink-0 mt-0.5" /><span>Merit lists &amp; AI-assisted Learning Studio</span></li>
+              </ul>
+            </div>
+
+            <div className="p-7 rounded-3xl bg-gradient-to-b from-indigo-950/50 to-slate-900 border border-indigo-500/40 space-y-4">
+              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-400">
+                <Layers size={15} />
+                <span>Unified Workspace</span>
+              </div>
+              <h3 className="text-xl font-bold text-white">School + Academy Together</h3>
+              <ul className="space-y-2.5 text-sm text-slate-300">
+                <li className="flex items-start gap-2"><CheckCircle2 size={15} className="text-emerald-400 shrink-0 mt-0.5" /><span>Switch workspaces without duplicate staff logins</span></li>
+                <li className="flex items-start gap-2"><CheckCircle2 size={15} className="text-emerald-400 shrink-0 mt-0.5" /><span>Separated academic records &amp; fee ledgers</span></li>
+                <li className="flex items-start gap-2"><CheckCircle2 size={15} className="text-emerald-400 shrink-0 mt-0.5" /><span>Centralized principal oversight &amp; audit trail</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= 5. COMMERCIAL PRICING & ROI SECTION ================= */}
+      <section className="py-20 px-4 sm:px-6 lg:px-8 border-t border-slate-900">
+        <div className="max-w-7xl mx-auto space-y-16">
+          <div className="rounded-3xl bg-slate-900/70 border border-slate-800 p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+            <div className="space-y-3 max-w-2xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
+                <Calculator size={13} />
+                <span>
+                  {PRICING_GOVERNANCE.isOwnerApproved
+                    ? "Approved Commercial Pricing"
+                    : "Custom Quotes & Interactive Draft Estimator"}
+                </span>
+              </div>
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-white">
+                {t("pricing.title")}
+              </h2>
+              <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
+                {isBn
+                  ? "কোনো অপ্রয়োজনীয় প্যাকেজ ছাড়াই আপনার প্রতিষ্ঠানের শিক্ষার্থী সংখ্যা ও নির্বাচিত মডিউল অনুযায়ী পরিকল্পনা তৈরি করুন। চূড়ান্ত মূল্য ও পাইলট শর্তাবলি লিখিত প্রস্তাবনায় নিশ্চিত করা হয়।"
+                  : "Plan around your active student volume and required modules rather than rigid bundles. Public list rates are currently pending final owner approval—use our interactive draft estimator or request an official institutional proposal."}
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto shrink-0">
+              <Link
+                href="/pricing"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition-colors"
+              >
+                <span>{isBn ? "মূল্য ক্যালকুলেটর দেখুন" : "Open Pricing Estimator"}</span>
+                <ArrowRight size={16} />
+              </Link>
+              <Link
+                href="/contact?source=home-quote"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm border border-slate-700 transition-colors"
+              >
+                <span>{isBn ? "অফিসিয়াল কোটেশন নিন" : "Request Official Quote"}</span>
+              </Link>
+            </div>
+          </div>
+
+          <RoiCalculator />
+        </div>
+      </section>
+
+      {/* ================= 6. SECURITY & IMPLEMENTATION PROCESS ================= */}
+      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-900/30 border-t border-slate-900">
+        <div className="max-w-7xl mx-auto space-y-16">
+          <div className="grid lg:grid-cols-2 gap-8 items-center">
+            <div className="space-y-4">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs font-semibold">
+                <Lock size={13} />
+                <span>{isBn ? "নিরাপত্তা ও গোপনীয়তা নীতি" : "Security & Data Governance"}</span>
+              </div>
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-white">
+                {isBn
+                  ? "প্রতিষ্ঠানের ডেটা সুরক্ষায় বহু-স্তরীয় নিয়ন্ত্রণ"
+                  : "Built for Institutional Privacy & Accountability"}
+              </h2>
+              <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
+                {isBn
+                  ? "প্রতিটি শিক্ষাপ্রতিষ্ঠানের ডেটা আলাদা টেন্যান্ট স্কোপ, রোল-ভিত্তিক অনুমোদন এবং অডিট লগের মাধ্যমে পরিচালিত হয়। শিক্ষার্থী ও অভিভাবকদের তথ্য কখনোই বিজ্ঞাপনে ব্যবহৃত হয় না।"
+                  : "Every institution operates with tenant-scoped PostgreSQL Row Level Security policies, role-based permissions for admins, teachers, students, and guardians, and structured audit trails for sensitive operations."}
+              </p>
+              <Link
+                href="/security"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-400 hover:text-indigo-300"
+              >
+                <span>{isBn ? "নিরাপত্তা আর্কিটেকচার বিস্তারিত পড়ুন" : "Read Security & Architecture Overview"}</span>
+                <ArrowRight size={15} />
+              </Link>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-4">
+              {onboardingSteps.map((item) => (
+                <div
+                  key={item.step}
+                  className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono font-bold text-indigo-400">STEP {item.step}</span>
+                    <ClipboardCheck size={15} className="text-slate-500" />
+                  </div>
+                  <h3 className="text-sm font-bold text-white">{item.title}</h3>
+                  <p className="text-xs text-slate-400 leading-relaxed">{item.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= 7. VERIFIED FAQ SECTION ================= */}
+      <section className="py-20 px-4 sm:px-6 lg:px-8 border-t border-slate-900">
+        <div className="max-w-4xl mx-auto">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-white mb-3">
+              {isBn ? "সাধারণ জিজ্ঞাসা ও প্রশ্নোত্তর" : "Frequently Asked Questions"}
+            </h2>
+            <p className="text-slate-400 text-sm sm:text-base">
+              {isBn
+                ? "প্রযুক্তি, ডেটা নিরাপত্তা ও প্রতিষ্ঠান অনবোর্ডিং সম্পর্কিত স্পষ্ট উত্তর।"
+                : "Straightforward answers grounded in verified EducationOS capabilities."}
+            </p>
+          </div>
+
+          <div className="space-y-3.5">
             {faqs.map((faq, idx) => {
               const isOpen = openFaq === idx;
               return (
@@ -307,16 +479,16 @@ export default function HomePage() {
                   <button
                     type="button"
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="w-full p-6 text-left flex items-center justify-between gap-4 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full p-5 sm:p-6 text-left flex items-center justify-between gap-4 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     aria-expanded={isOpen}
                   >
-                    <span className="text-base font-bold text-white">{faq.q}</span>
+                    <span className="text-sm sm:text-base font-bold text-white">{faq.q}</span>
                     <span className="p-1 rounded-lg bg-slate-800 text-slate-300 shrink-0">
                       {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                     </span>
                   </button>
                   {isOpen && (
-                    <div className="px-6 pb-6 text-sm text-slate-300 leading-relaxed border-t border-slate-800/50 pt-4">
+                    <div className="px-5 sm:px-6 pb-6 text-sm text-slate-300 leading-relaxed border-t border-slate-800/50 pt-4">
                       {faq.a}
                     </div>
                   )}
@@ -327,39 +499,36 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ================= 6. FINAL CONVERSION CTA ================= */}
-      <section className="py-24 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-slate-950 via-indigo-950/20 to-slate-950 border-t border-slate-900 text-center">
-        <div className="max-w-3xl mx-auto space-y-8">
+      {/* ================= 8. FINAL CONVERSION CTA ================= */}
+      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-slate-950 via-indigo-950/20 to-slate-950 border-t border-slate-900 text-center">
+        <div className="max-w-3xl mx-auto space-y-6">
           <h2 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
-            {language === "EN" ? "Ready to Modernize Your Campus?" : "আপনার শিক্ষাপ্রতিষ্ঠানকে আধুনিক করতে প্রস্তুত?"}
+            {isBn ? "আপনার শিক্ষাপ্রতিষ্ঠানকে আধুনিক করতে প্রস্তুত?" : "Ready to Modernize Your Campus?"}
           </h2>
           <p className="text-slate-300 text-base sm:text-lg leading-relaxed">
-            {language === "EN"
-              ? "Activate your 14-day institutional trial in under 15 minutes. Experience the security, speed, and intelligence of EducationOS."
-              : "১৫ মিনিটের মধ্যেই আপনার প্রতিষ্ঠানের ১৪ দিনের ফ্রি ট্রায়াল চালু করুন। এডুকেশন ওএসের গতি, নিরাপত্তা ও এআই সুবিধার অভিজ্ঞতা নিন।"}
+            {isBn
+              ? "আপনার স্কুল, কলেজ বা একাডেমির জন্য ডেমো বুক করুন অথবা সরাসরি অনবোর্ডিং শুরু করুন।"
+              : "Schedule a live walkthrough with our team or begin institutional onboarding for your school, college, or academy."}
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link
               href="/onboard"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl text-base font-bold text-white bg-indigo-600 hover:bg-indigo-500 shadow-xl shadow-indigo-600/30 transition-all hover:scale-[1.02] active:scale-[0.98]"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl text-base font-bold text-white bg-indigo-600 hover:bg-indigo-500 shadow-xl shadow-indigo-600/25 transition-colors"
             >
               <span>{t("hero.ctaTrial")}</span>
               <ArrowRight size={18} />
             </Link>
             <Link
               href="/contact"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl text-base font-bold text-slate-300 bg-slate-900 hover:bg-slate-800 border border-slate-800 transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl text-base font-bold text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700 transition-colors"
             >
-              <span>{language === "EN" ? "Schedule Campus Demo" : "ক্যাম্পাস ডেমো শিডিউল করুন"}</span>
+              <span>{isBn ? "ক্যাম্পাস ডেমো শিডিউল করুন" : "Schedule Campus Demo"}</span>
             </Link>
           </div>
         </div>
       </section>
 
-      {/* Public Footer */}
       <PublicFooter />
-
-      {/* Public Support AI Assistant Widget */}
       <PublicSupportAssistant />
     </div>
   );

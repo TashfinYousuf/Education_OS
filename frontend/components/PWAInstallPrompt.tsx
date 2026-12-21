@@ -13,9 +13,58 @@ export default function PWAInstallPrompt() {
   const [isStandalone, setIsStandalone] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [isPlatformHost, setIsPlatformHost] = useState(false);
 
   useEffect(() => {
-    // 1. Register Service Worker on mount
+    const host = window.location.hostname.toLowerCase();
+    const platformHosts = new Set([
+      "educationosbd.com",
+      "www.educationosbd.com",
+      "app.educationosbd.com",
+      "admin.educationosbd.com",
+      "localhost",
+      "127.0.0.1",
+    ]);
+    const isPlatform = platformHosts.has(host) || host.endsWith(".vercel.app");
+
+    if (!isPlatform) {
+      // A custom school domain must never inherit EducationOS PWA identity or cache.
+      // Remove any previously installed EducationOS worker on this origin.
+      if ("serviceWorker" in navigator) {
+        void navigator.serviceWorker.getRegistrations().then((registrations) =>
+          Promise.all(
+            registrations
+              .filter((registration) => {
+                const workerUrl =
+                  registration.active?.scriptURL ||
+                  registration.waiting?.scriptURL ||
+                  registration.installing?.scriptURL;
+                if (!workerUrl) return false;
+                try {
+                  return new URL(workerUrl).origin === window.location.origin &&
+                    new URL(workerUrl).pathname === "/sw.js";
+                } catch {
+                  return false;
+                }
+              })
+              .map((registration) => registration.unregister())
+          )
+        );
+      }
+      if ("caches" in window) {
+        void caches.keys().then((keys) =>
+          Promise.all(
+            keys
+              .filter((key) => key.startsWith("educationos-shell-") || key.startsWith("educationos-static-"))
+              .map((key) => caches.delete(key))
+          )
+        );
+      }
+      return;
+    }
+
+    setIsPlatformHost(true);
+    // Register EducationOS PWA only on platform-owned hosts.
     registerServiceWorker();
 
     // 2. Check standalone display mode (already installed)
@@ -73,6 +122,7 @@ export default function PWAInstallPrompt() {
     }
   };
 
+  if (!isPlatformHost) return null;
   if (pathname?.startsWith("/school") || pathname?.startsWith("/portal")) return null;
   if (isStandalone && pushEnabled) return null;
 

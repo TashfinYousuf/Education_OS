@@ -112,10 +112,12 @@ export const PUBLIC_SCHOOL_PATHS = new Set<string>([
   "/events",
   "/parent-portal",
   "/admissions",
+  "/admissions/apply",
   "/notices",
   "/gallery",
   "/teachers",
   "/contact",
+  "/opengraph-image",
 ]);
 
 export interface DomainStatusInput {
@@ -239,7 +241,20 @@ export function evaluateDomainRoutingDecision(
   if (
     resolved.website_slug &&
     resolved.website_published &&
-    (pathname === "/sitemap.xml" || pathname === "/robots.txt")
+    pathname === "/favicon.ico"
+  ) {
+    return {
+      action: "rewrite_site",
+      rewritePath: `/school/${resolved.website_slug}/favicon.ico`,
+      canonicalHost: effectiveCanonical,
+      preventIndexing,
+    };
+  }
+
+  if (
+    resolved.website_slug &&
+    resolved.website_published &&
+    (pathname === "/sitemap.xml" || pathname === "/robots.txt" || pathname === "/manifest.json")
   ) {
     return {
       action: "rewrite_site",

@@ -8,6 +8,7 @@ import {
   BookOpen,
   Calendar,
   CheckCircle2,
+  ClipboardCheck,
   FileText,
   GraduationCap,
   Image as ImageIcon,
@@ -28,6 +29,7 @@ import {
   buildWhatsAppHref,
   formatPublicDate,
   isValidBangladeshiPhone,
+  sanitizeSafeHttpUrl,
   trackSchoolConversion,
   type PublicAcademicsData,
   type PublicGalleryAlbum,
@@ -568,6 +570,15 @@ export function SchoolAdmissionsView({ site }: { site: PublicSiteBootstrap }) {
               </span>
             </a>
           )}
+          <Link
+            href={href("/admissions/apply")}
+            onClick={() => trackSchoolConversion("admission_application_start", { surface: "admissions_banner" }, analyticsEnabled)}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#D9A441] hover:bg-[#C69232] text-[#173B67] text-xs sm:text-sm font-extrabold transition-colors"
+          >
+            <ClipboardCheck size={15} />
+            <span>{isBn ? "অনলাইনে পূর্ণ ভর্তি আবেদন করুন" : "Apply Online — Full Application"}</span>
+            <ArrowRight size={14} />
+          </Link>
           <Link
             href={href("/fee-structure")}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs sm:text-sm font-semibold border border-white/20 transition-colors"
@@ -1166,6 +1177,17 @@ export function SchoolContactView({ site }: { site: PublicSiteBootstrap }) {
   const { language } = useLanguage();
   const isBn = language === "BN";
   const brand = site.brand_identity || {};
+  const schoolName = brand.school_name || "Institutional Website";
+  const configuredMapLink = sanitizeSafeHttpUrl(brand.map_link);
+  const mapLink =
+    site.slug === "kidsshine"
+      ? "https://www.google.com/maps/dir/?api=1&destination=23.4589905%2C91.1786901"
+      : configuredMapLink ||
+        (brand.google_place_id
+          ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(schoolName)}&query_place_id=${encodeURIComponent(String(brand.google_place_id))}`
+          : brand.address || brand.address_bn
+            ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${schoolName}, ${brand.address || brand.address_bn}, Bangladesh`)}`
+            : null);
   const whatsappHref = buildWhatsAppHref(brand.whatsapp_phone || brand.primary_phone);
   const analyticsEnabled = Boolean(brand.analytics_enabled);
 
@@ -1196,6 +1218,22 @@ export function SchoolContactView({ site }: { site: PublicSiteBootstrap }) {
                   <div className="text-[#173B67]/80">
                     {isBn && brand.address_bn ? brand.address_bn : brand.address}
                   </div>
+                </div>
+              </div>
+            )}
+            {mapLink && (
+              <div className="flex items-start gap-3">
+                <MapPin size={18} className="text-[#477C68] shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-bold text-[#173B67]">{isBn ? "Google Maps-এ লোকেশন" : "Campus Directions"}</div>
+                  <a
+                    href={mapLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-[#477C68] font-semibold hover:underline"
+                  >
+                    {isBn ? "রুট দেখুন ও যাতায়াতের দিকনির্দেশনা নিন" : "Get directions in Google Maps"}
+                  </a>
                 </div>
               </div>
             )}

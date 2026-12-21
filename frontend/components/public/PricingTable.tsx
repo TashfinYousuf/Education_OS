@@ -20,6 +20,10 @@ export default function PricingTable() {
 
   return (
     <div className="space-y-12">
+      <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200 max-w-4xl mx-auto">
+        <strong className="text-amber-300">Legacy Reference Catalogue (Pending Owner Ratification):</strong>{" "}
+        These preset capacity tiers are shown for architectural reference only. Final commercial pricing, annual discount structure, and pilot terms are confirmed via written institutional proposal.
+      </div>
       {/* Category & Billing Cycle Controls */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-6 max-w-4xl mx-auto">
         {/* Category Pills */}
@@ -177,7 +181,7 @@ export default function PricingTable() {
               {/* Conversion CTA */}
               <div>
                 <Link
-                  href={`/onboard?plan=${plan.id}&cycle=${billingCycle}`}
+                  href={`/contact?source=reference-tier&plan=${plan.id}&cycle=${billingCycle}`}
                   className={`w-full py-3.5 px-6 rounded-2xl font-bold text-sm text-center flex items-center justify-center gap-2 transition-all ${
                     plan.popular
                       ? "bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 hover:scale-[1.02] active:scale-[0.98]"
@@ -188,7 +192,7 @@ export default function PricingTable() {
                   <ArrowRight size={16} />
                 </Link>
                 <div className="text-[11px] text-center text-slate-400 mt-2.5">
-                  14 days free • No credit card required upfront
+                  Reference tier • Final invoice confirmed during onboarding
                 </div>
               </div>
             </div>

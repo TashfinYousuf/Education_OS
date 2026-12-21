@@ -130,6 +130,34 @@ export default function DynamicPricingCalculator() {
   return (
     <div className="w-full max-w-6xl mx-auto space-y-10">
       
+      {/* Commercial Governance Notice when Draft Pricing is Pending Ratification */}
+      {!isOwnerApproved && (
+        <div
+          role="note"
+          className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-5 py-4 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="space-y-1">
+            <div className="font-bold text-amber-300 uppercase tracking-wider text-[11px]">
+              {language === "EN"
+                ? "Configurable Draft Estimator — Pending Formal Commercial Approval"
+                : "খসড়া মূল্য অনুমান ক্যালকুলেটর — চূড়ান্ত অনুমোদনের অপেক্ষায়"}
+            </div>
+            <p className="text-amber-100/90 leading-relaxed">
+              {language === "EN"
+                ? "Displayed figures are configurable draft estimates for institutional planning, not final binding list prices. Actual payable invoice amounts and pilot terms are confirmed in writing during onboarding."
+                : "প্রদর্শিত হিসাবগুলো প্রাথমিক পরিকল্পনার জন্য খসড়া অনুমান; চূড়ান্ত প্রদেয় ইনভয়েস ও পাইলট শর্তাবলি অনবোর্ডিংয়ের সময় লিখিতভাবে নিশ্চিত করা হয়।"}
+            </p>
+          </div>
+          <Link
+            href="/contact?source=pricing-quote"
+            className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold hover:bg-amber-300 transition-colors"
+          >
+            <span>{language === "EN" ? "Request Official Quote" : "অফিসিয়াল কোটেশন নিন"}</span>
+            <ArrowRight size={14} />
+          </Link>
+        </div>
+      )}
+
       {/* Calculator Header & Controls */}
       <div className="text-center space-y-3">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-semibold">
@@ -420,13 +448,35 @@ export default function DynamicPricingCalculator() {
             </div>
 
             {/* CTA Button */}
-            <Link
-              href={onboardHref}
-              className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-xl shadow-indigo-600/30 transition-all hover:scale-[1.02]"
-            >
-              <span>{language === "EN" ? "Start Onboarding with This Plan" : "এই প্ল্যানে অনবোর্ডিং শুরু করুন"}</span>
-              <ArrowRight size={16} />
-            </Link>
+            <div className="space-y-2.5">
+              <Link
+                href={isOwnerApproved ? onboardHref : `/contact?source=pricing&type=${institutionType}&students=${studentCount}&cycle=${billingCycle}`}
+                className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-xl shadow-indigo-600/30 transition-all hover:scale-[1.02]"
+              >
+                <span>
+                  {isOwnerApproved
+                    ? language === "EN"
+                      ? "Start Onboarding with This Plan"
+                      : "এই প্ল্যানে অনবোর্ডিং শুরু করুন"
+                    : language === "EN"
+                    ? "Request Official Quote & Demo"
+                    : "অফিসিয়াল কোটেশন ও ডেমো অনুরোধ করুন"}
+                </span>
+                <ArrowRight size={16} />
+              </Link>
+              {!isOwnerApproved && (
+                <Link
+                  href={onboardHref}
+                  className="w-full py-3 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <span>
+                    {language === "EN"
+                      ? "Continue to Pilot / Institutional Onboarding"
+                      : "পাইলট বা প্রাতিষ্ঠানিক অনবোর্ডিংয়ে এগিয়ে যান"}
+                  </span>
+                </Link>
+              )}
+            </div>
 
             {/* Transparent Disclaimers */}
             <div className="space-y-1.5 pt-3 border-t border-slate-800/80 text-[11px] text-slate-400">

@@ -4,15 +4,22 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 
+import { PLATFORM_MANIFEST } from "../lib/platform-manifest.ts";
+
 describe("Stage 11: PWA Installability & Manifest Compliance", () => {
   const publicDir = path.resolve(process.cwd(), "public");
-  const manifestPath = path.join(publicDir, "manifest.json");
+  const manifestRoutePath = path.resolve(process.cwd(), "app/manifest.json/route.ts");
   const swPath = path.join(publicDir, "sw.js");
 
+  function loadPlatformManifest() {
+    assert.ok(fs.existsSync(manifestRoutePath), "app/manifest.json/route.ts must exist");
+    const routeSrc = fs.readFileSync(manifestRoutePath, "utf-8");
+    assert.match(routeSrc, /PLATFORM_MANIFEST/);
+    return PLATFORM_MANIFEST;
+  }
+
   it("should have a valid, well-formed manifest.json meeting Chrome PWA criteria", () => {
-    assert.ok(fs.existsSync(manifestPath), "manifest.json must exist in frontend/public");
-    const raw = fs.readFileSync(manifestPath, "utf-8");
-    const manifest = JSON.parse(raw);
+    const manifest = loadPlatformManifest();
 
     // Mandatory Chrome installability fields
     assert.ok(manifest.id, "manifest must declare an 'id'");
@@ -26,8 +33,7 @@ describe("Stage 11: PWA Installability & Manifest Compliance", () => {
   });
 
   it("should have actual, valid PNG icon files on disk matching manifest sizes", () => {
-    const raw = fs.readFileSync(manifestPath, "utf-8");
-    const manifest = JSON.parse(raw);
+    const manifest = loadPlatformManifest();
 
     const sizesFound = new Set<string>();
     let hasMaskable = false;

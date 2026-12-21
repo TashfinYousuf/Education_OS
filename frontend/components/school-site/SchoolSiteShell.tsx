@@ -82,9 +82,17 @@ export default function SchoolSiteShell({
   const themeBorder = sanitizeHexColor(theme.border_color, "#E5E9EF");
   const facebookHref = sanitizeSafeHttpUrl(brand.facebook_url);
   const youtubeHref = sanitizeSafeHttpUrl(brand.youtube_url);
-  const mapLinkHref = sanitizeSafeHttpUrl(brand.map_link);
-  const mapEmbedHref = sanitizeSafeHttpUrl(brand.map_embed_url, { httpsOnly: true });
   const schoolName = (isBn && brand.school_name_bn) || brand.school_name || "Institutional Website";
+  const mapLinkHref =
+    site.slug === "kidsshine"
+      ? "https://www.google.com/maps/dir/?api=1&destination=23.4589905%2C91.1786901"
+      : sanitizeSafeHttpUrl(brand.map_link) ||
+        (brand.google_place_id
+          ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(schoolName)}&destination_place_id=${encodeURIComponent(String(brand.google_place_id))}`
+          : brand.address || brand.address_bn
+            ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${schoolName}, ${brand.address || brand.address_bn}, Bangladesh`)}`
+            : null);
+  const mapEmbedHref = sanitizeSafeHttpUrl(brand.map_embed_url, { httpsOnly: true });
   const shortCode = brand.short_code || schoolName.slice(0, 2).toUpperCase();
   const effectiveBasePath = basePath !== undefined ? basePath : `/school/${site.slug}`;
   const logoSrc = resolvePublicMediaUrl(brand.logo_url, site.slug, previewToken);
@@ -155,7 +163,8 @@ export default function SchoolSiteShell({
       labelEn: "Admissions",
       labelBn: "ভর্তি",
       children: [
-        { subpath: "/admissions", labelEn: "Admission Inquiry", labelBn: "ভর্তি তথ্য ও আবেদন" },
+        { subpath: "/admissions", labelEn: "Admission Information", labelBn: "ভর্তি তথ্য" },
+        { subpath: "/admissions/apply", labelEn: "Apply Online", labelBn: "অনলাইন আবেদন" },
         { subpath: "/fee-structure", labelEn: "Fee Structure", labelBn: "ফি কাঠামো" },
       ],
     },

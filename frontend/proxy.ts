@@ -14,14 +14,12 @@ const SKIP_PREFIXES = [
   "/api",
   "/icons",
   "/images",
-  "/manifest.json",
   "/sw.js",
-  "/favicon.ico",
   "/domain-not-found",
 ];
 
 function shouldSkipPath(pathname: string): boolean {
-  if (pathname === "/sitemap.xml" || pathname === "/robots.txt") {
+  if (pathname === "/sitemap.xml" || pathname === "/robots.txt" || pathname === "/manifest.json" || pathname === "/favicon.ico") {
     return false;
   }
   if (SKIP_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
@@ -44,6 +42,14 @@ export async function proxy(request: NextRequest) {
 
   const previewToken = request.nextUrl.searchParams.get("preview_token");
 
+  const isSensitiveControlPath =
+    Boolean(previewToken) ||
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/activate") ||
+    pathname.startsWith("/portal") ||
+    pathname.startsWith("/api");
+
   // Platform root / control hostnames (www.educationosbd.com, educationosbd.com, *.vercel.app, localhost)
   if (!hostname || isPlatformControlHost(hostname)) {
     const reqHeaders = new Headers(request.headers);
@@ -54,10 +60,14 @@ export async function proxy(request: NextRequest) {
     if (previewToken) {
       reqHeaders.set("x-educationos-preview-token", previewToken);
     }
-    if (schoolPathMatch || previewToken) {
-      return NextResponse.next({ request: { headers: reqHeaders } });
+    const res =
+      schoolPathMatch || previewToken
+        ? NextResponse.next({ request: { headers: reqHeaders } })
+        : NextResponse.next();
+    if (isSensitiveControlPath) {
+      res.headers.set("Cache-Control", "private, no-store, max-age=0");
     }
-    return NextResponse.next();
+    return res;
   }
 
   const lookup = await resolvePublicDomain(hostname, 4000);
@@ -79,7 +89,8 @@ export async function proxy(request: NextRequest) {
       fallbackSlug &&
       (PUBLIC_SCHOOL_PATHS.has(pathname) ||
         pathname === "/sitemap.xml" ||
-        pathname === "/robots.txt")
+        pathname === "/robots.txt" ||
+        pathname === "/manifest.json")
     ) {
       const fallbackHeaders = new Headers(request.headers);
       fallbackHeaders.set("x-educationos-website-slug", fallbackSlug);
@@ -94,7 +105,15 @@ export async function proxy(request: NextRequest) {
       res.headers.set("Vary", "Host, X-Forwarded-Host");
       return res;
     }
-    return NextResponse.next();
+    // Fail closed for custom domains: never fall through to the EducationOS platform
+    // homepage or platform manifest when tenant resolution is unavailable.
+    const unavailableUrl = request.nextUrl.clone();
+    unavailableUrl.pathname = "/domain-not-found";
+    const unavailable = NextResponse.rewrite(unavailableUrl, { status: 503 });
+    unavailable.headers.set("Cache-Control", "private, no-store, max-age=0");
+    unavailable.headers.set("Vary", "Host, X-Forwarded-Host");
+    unavailable.headers.set("Retry-After", "30");
+    return unavailable;
   }
 
   const resolved = lookup.data;
@@ -136,7 +155,10 @@ export async function proxy(request: NextRequest) {
     const res = NextResponse.rewrite(siteUrl, { request: { headers: requestHeaders } });
     res.headers.set("Vary", "Host, X-Forwarded-Host");
     res.headers.set("Link", `<https://${decision.canonicalHost}${pathname}>; rel="canonical"`);
-    if (decision.preventIndexing) {
+    if (previewToken) {
+      res.headers.set("Cache-Control", "private, no-store, max-age=0");
+      res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    } else if (decision.preventIndexing) {
       res.headers.set("X-Robots-Tag", "noindex, follow");
     }
     return res;
@@ -157,5 +179,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };

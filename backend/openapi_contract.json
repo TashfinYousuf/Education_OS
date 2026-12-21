@@ -9528,6 +9528,158 @@
         "title": "PromotionalSendPayload",
         "type": "object"
       },
+      "PublicAdmissionApplicationPayload": {
+        "properties": {
+          "class_name": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Class Name",
+            "type": "string"
+          },
+          "consent_to_contact": {
+            "title": "Consent To Contact",
+            "type": "boolean"
+          },
+          "date_of_birth": {
+            "format": "date",
+            "title": "Date Of Birth",
+            "type": "string"
+          },
+          "declaration_accepted": {
+            "title": "Declaration Accepted",
+            "type": "boolean"
+          },
+          "father_name": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Father Name"
+          },
+          "gender": {
+            "pattern": "^(Male|Female|Other)$",
+            "title": "Gender",
+            "type": "string"
+          },
+          "guardian_email": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardian Email"
+          },
+          "guardian_name": {
+            "maxLength": 150,
+            "minLength": 2,
+            "title": "Guardian Name",
+            "type": "string"
+          },
+          "guardian_phone": {
+            "maxLength": 32,
+            "minLength": 10,
+            "title": "Guardian Phone",
+            "type": "string"
+          },
+          "guardian_relationship": {
+            "maxLength": 50,
+            "minLength": 2,
+            "title": "Guardian Relationship",
+            "type": "string"
+          },
+          "mother_name": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mother Name"
+          },
+          "permanent_address": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permanent Address"
+          },
+          "present_address": {
+            "maxLength": 1000,
+            "minLength": 5,
+            "title": "Present Address",
+            "type": "string"
+          },
+          "previous_school": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous School"
+          },
+          "session_id": {
+            "maxLength": 36,
+            "minLength": 36,
+            "title": "Session Id",
+            "type": "string"
+          },
+          "student_name": {
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Student Name",
+            "type": "string"
+          },
+          "website_hp": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Website Hp"
+          }
+        },
+        "required": [
+          "session_id",
+          "class_name",
+          "student_name",
+          "date_of_birth",
+          "gender",
+          "guardian_name",
+          "guardian_relationship",
+          "guardian_phone",
+          "present_address",
+          "declaration_accepted",
+          "consent_to_contact"
+        ],
+        "title": "PublicAdmissionApplicationPayload",
+        "type": "object"
+      },
       "PublicInquiryPayload": {
         "properties": {
           "consent_to_contact": {
@@ -29661,6 +29813,66 @@
           }
         },
         "summary": "Get Public Site Academics",
+        "tags": [
+          "Public Institutional Website"
+        ]
+      }
+    },
+    "/api/v1/public/site/admissions/apply": {
+      "post": {
+        "description": "Official public admission application. Tenant is resolved from verified Origin hostname.\nFees and admission model are always sourced from the open server-side session.\nDocuments and payment are intentionally deferred to school review.",
+        "operationId": "submit_public_admission_application_api_v1_public_site_admissions_apply_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicAdmissionApplicationPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Public Admission Application",
+        "tags": [
+          "Public Institutional Website"
+        ]
+      }
+    },
+    "/api/v1/public/site/admissions/options": {
+      "get": {
+        "description": "Return only open admission sessions and their public class options for the verified origin.",
+        "operationId": "get_public_admission_options_api_v1_public_site_admissions_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Public Admission Options",
         "tags": [
           "Public Institutional Website"
         ]

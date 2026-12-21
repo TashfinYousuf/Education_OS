@@ -22,7 +22,9 @@ import hashlib
 import io
 import logging
 import os
+import secrets
 import uuid
+from urllib.parse import urlparse
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
@@ -40,7 +42,7 @@ from fastapi import (
     status,
 )
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, text
+from sqlalchemy import func, or_, text
 from sqlalchemy.orm import Session
 
 from app.api.deps import (
@@ -53,7 +55,7 @@ from app.core.database import get_db as get_public_db
 from app.core.rbac import Permission, has_permission
 from app.core.security import TokenError, decode_token
 from app.models.academic import ClassRoutine, GradeLevel, Subject
-from app.models.admission import AdmissionApplication
+from app.models.admission import AdmissionApplication, AdmissionSession
 from app.models.audit import AuditLog
 from app.models.exam import Exam
 from app.models.notice import Notice
@@ -215,6 +217,26 @@ class PublicInquiryPayload(BaseModel):
     consent_to_contact: bool = Field(...)
     source: Optional[str] = Field(default="PUBLIC_WEBSITE", max_length=32)
     # Anti-bot honeypot: must remain empty for legitimate users
+    website_hp: Optional[str] = Field(default="", max_length=100)
+
+
+class PublicAdmissionApplicationPayload(BaseModel):
+    session_id: str = Field(..., min_length=36, max_length=36)
+    class_name: str = Field(..., min_length=1, max_length=50)
+    student_name: str = Field(..., min_length=2, max_length=200)
+    date_of_birth: datetime.date
+    gender: str = Field(..., pattern="^(Male|Female|Other)$")
+    father_name: Optional[str] = Field(None, max_length=150)
+    mother_name: Optional[str] = Field(None, max_length=150)
+    guardian_name: str = Field(..., min_length=2, max_length=150)
+    guardian_relationship: str = Field(..., min_length=2, max_length=50)
+    guardian_phone: str = Field(..., min_length=10, max_length=32)
+    guardian_email: Optional[str] = Field(None, max_length=150)
+    present_address: str = Field(..., min_length=5, max_length=1000)
+    permanent_address: Optional[str] = Field(None, max_length=1000)
+    previous_school: Optional[str] = Field(None, max_length=150)
+    declaration_accepted: bool = Field(...)
+    consent_to_contact: bool = Field(...)
     website_hp: Optional[str] = Field(default="", max_length=100)
 
 
@@ -1429,6 +1451,266 @@ def submit_public_admission_inquiry(
         "status": lead.status,
         "is_duplicate": False,
         "message": "Thank you! Your admission inquiry has been recorded. This is an inquiry and not yet a confirmed admission.",
+    }
+
+
+def _public_site_origin_hostname(request: Request) -> str:
+    """Resolve public tenant from the browser's origin, never a caller-supplied tenant ID/slug."""
+    origin = (request.headers.get("origin") or "").strip()
+    if not origin:
+        referer = (request.headers.get("referer") or "").strip()
+        origin = referer
+    try:
+        parsed = urlparse(origin)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError("invalid origin")
+        return parsed.hostname
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A valid school website origin is required.",
+        )
+
+
+@public_router.get("/admissions/options")
+def get_public_admission_options(
+    request: Request,
+    db: Session = Depends(get_public_db),
+):
+    """Return only open admission sessions and their public class options for the verified origin."""
+    hostname = _public_site_origin_hostname(request)
+    tenant_id, cfg, _, _ = _require_resolved_public_site(db, request, None, hostname)
+    today = datetime.date.today()
+    sessions = (
+        db.query(AdmissionSession)
+        .filter(
+            AdmissionSession.tenant_id == str(tenant_id),
+            AdmissionSession.status == "OPEN",
+        )
+        .order_by(AdmissionSession.start_date.asc().nullslast(), AdmissionSession.created_at.desc())
+        .all()
+    )
+    admission_cfg = cfg.admission_sections if isinstance(cfg.admission_sections, dict) else {}
+    configured_classes = admission_cfg.get("eligible_classes")
+    options = []
+    for session in sessions:
+        if session.start_date and session.start_date > today:
+            continue
+        if session.end_date and session.end_date < today:
+            continue
+        classes = configured_classes if isinstance(configured_classes, list) and configured_classes else []
+        if not classes and isinstance(session.class_fees, dict):
+            classes = list(session.class_fees.keys())
+        clean_classes = [
+            str(value).strip()[:50]
+            for value in classes
+            if isinstance(value, str) and value.strip()
+        ]
+        if not clean_classes:
+            continue
+        options.append({
+            "id": str(session.id),
+            "session_name": session.session_name,
+            "academic_year": session.academic_year,
+            "classes": clean_classes,
+        })
+    return {"sessions": options, "application_enabled": bool(admission_cfg.get("online_application_enabled", True))}
+
+
+@public_router.post("/admissions/apply", status_code=status.HTTP_201_CREATED)
+def submit_public_admission_application(
+    payload: PublicAdmissionApplicationPayload,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_public_db),
+):
+    """
+    Official public admission application. Tenant is resolved from verified Origin hostname.
+    Fees and admission model are always sourced from the open server-side session.
+    Documents and payment are intentionally deferred to school review.
+    """
+    if payload.website_hp and payload.website_hp.strip():
+        raise HTTPException(status_code=400, detail="Invalid submission payload.")
+    if not payload.declaration_accepted or not payload.consent_to_contact:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Guardian declaration and contact consent are required.",
+        )
+    client_ip = (
+        request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        or (request.client.host if request.client else "unknown")
+    )
+    if not check_inquiry_rate_limit(client_ip):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many applications submitted recently. Please contact the admissions office.",
+        )
+    try:
+        clean_phone = normalize_bd_phone(payload.guardian_phone)
+    except ValueError as err:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(err))
+
+    hostname = _public_site_origin_hostname(request)
+    tenant_id, cfg, _, _ = _require_resolved_public_site(db, request, None, hostname)
+    try:
+        session_uuid = uuid.UUID(payload.session_id)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=422, detail="Invalid admission session.")
+    session = (
+        db.query(AdmissionSession)
+        .filter(
+            AdmissionSession.id == session_uuid,
+            AdmissionSession.tenant_id == str(tenant_id),
+            AdmissionSession.status == "OPEN",
+        )
+        .first()
+    )
+    today = datetime.date.today()
+    if not session or (session.start_date and session.start_date > today) or (session.end_date and session.end_date < today):
+        raise HTTPException(status_code=409, detail="This admission session is no longer accepting applications.")
+    admission_cfg = cfg.admission_sections if isinstance(cfg.admission_sections, dict) else {}
+    if not admission_cfg.get("online_application_enabled", True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Online admission applications are currently paused by this institution.",
+        )
+    configured_classes = admission_cfg.get("eligible_classes")
+    if not isinstance(configured_classes, list) or not configured_classes:
+        configured_classes = list(session.class_fees.keys()) if isinstance(session.class_fees, dict) else []
+    allowed_classes = {str(value).strip() for value in configured_classes if str(value).strip()}
+    class_name = payload.class_name.strip()
+    if class_name not in allowed_classes:
+        raise HTTPException(status_code=422, detail="The selected class is not open for this admission session.")
+
+    student_name = " ".join(payload.student_name.split())
+    name_parts = student_name.split(" ", 1)
+    first_name = name_parts[0][:100]
+    last_name = (name_parts[1] if len(name_parts) > 1 else "-")[:100]
+
+    # Idempotent duplicate submission guard for identical active application
+    existing_app = (
+        db.query(AdmissionApplication)
+        .filter(
+            AdmissionApplication.tenant_id == str(tenant_id),
+            AdmissionApplication.session_id == session.id,
+            AdmissionApplication.class_name == class_name,
+            AdmissionApplication.guardian_phone == clean_phone,
+            AdmissionApplication.date_of_birth == payload.date_of_birth,
+            func.lower(AdmissionApplication.first_name) == first_name.lower(),
+            func.lower(AdmissionApplication.last_name) == last_name.lower(),
+            AdmissionApplication.status.in_(["SUBMITTED", "UNDER_REVIEW", "SHORTLISTED", "SELECTED", "ENROLLED"]),
+        )
+        .order_by(AdmissionApplication.created_at.desc())
+        .first()
+    )
+    if existing_app:
+        return {
+            "application_number": existing_app.application_number,
+            "status": existing_app.status,
+            "class_name": existing_app.class_name,
+            "academic_year": existing_app.academic_year,
+            "is_duplicate": True,
+            "message": "An active admission application for this student already exists. Use your application reference to track status.",
+        }
+
+    year = str(session.academic_year or "2026").strip()[:20]
+    application_number = None
+    for _ in range(5):
+        candidate = f"ADM-{year}-{secrets.token_hex(4).upper()}"
+        exists = db.query(AdmissionApplication.id).filter(
+            AdmissionApplication.tenant_id == str(tenant_id),
+            AdmissionApplication.application_number == candidate,
+        ).first()
+        if not exists:
+            application_number = candidate
+            break
+    if not application_number:
+        raise HTTPException(status_code=503, detail="Unable to allocate an application reference. Please retry.")
+
+    now = datetime.datetime.now(datetime.timezone.utc)
+    final_fee = session.final_admission_fee or Decimal("0.00")
+    application = AdmissionApplication(
+        tenant_id=str(tenant_id),
+        session_id=session.id,
+        admission_model=session.admission_model or "MODEL_B",
+        application_number=application_number,
+        status="SUBMITTED",
+        academic_year=year,
+        class_name=class_name,
+        first_name=name_parts[0][:100],
+        last_name=(name_parts[1] if len(name_parts) > 1 else "-")[:100],
+        date_of_birth=payload.date_of_birth,
+        gender=payload.gender,
+        nationality="Bangladeshi",
+        previous_school=payload.previous_school.strip() if payload.previous_school else None,
+        father_name_en=payload.father_name.strip() if payload.father_name else None,
+        mother_name_en=payload.mother_name.strip() if payload.mother_name else None,
+        guardian_name=payload.guardian_name.strip(),
+        guardian_relationship=payload.guardian_relationship.strip(),
+        guardian_phone=clean_phone,
+        guardian_email=payload.guardian_email.strip().lower() if payload.guardian_email else None,
+        present_address=payload.present_address.strip(),
+        permanent_address=payload.permanent_address.strip() if payload.permanent_address else None,
+        address=payload.present_address.strip(),
+        declaration_accepted=True,
+        application_fee=Decimal("0.00"),
+        final_admission_fee=final_fee,
+        payment_status="PENDING",
+        final_fee_payment_status="PENDING",
+        documents_metadata={
+            "submission_channel": "PUBLIC_WEBSITE",
+            "document_review": "PENDING",
+            "contact_consent": {"accepted": True, "recorded_at": now.isoformat()},
+        },
+        submitted_at=now,
+    )
+    db.add(application)
+    try:
+        db.commit()
+        db.refresh(application)
+    except Exception:
+        db.rollback()
+        logger.exception("Public admission application persistence failed")
+        raise HTTPException(status_code=503, detail="Application could not be saved. Please retry or contact the school.")
+
+    _set_public_rls_tenant(db, tenant_id)
+    recipients = _resolve_lead_notification_recipients(db, str(tenant_id), cfg)
+    profile = get_institution_profile(db, str(tenant_id))
+    school_name = profile.name or (cfg.brand_identity or {}).get("school_name") or "School"
+    for addr in recipients:
+        try:
+            item = enqueue_templated_email(
+                db=db,
+                tenant_id=str(tenant_id),
+                to_email=addr,
+                template_key="admission_inquiry_admin_alert",
+                context={
+                    "school_name": school_name,
+                    "lead_reference": application.application_number,
+                    "student_name": student_name,
+                    "guardian_name": application.guardian_name,
+                    "intended_class": class_name,
+                    "contact_number": clean_phone,
+                    "whatsapp_number": "",
+                    "inquiry_message": "Full online admission application submitted. Documents and fee verification are pending school review.",
+                    "dashboard_url": "/dashboard/admissions",
+                },
+                idempotency_key=f"public_admission_application:{application.id}:{addr}",
+                commit=False,
+            )
+            if item:
+                schedule_background_dispatch(background_tasks, db, item)
+        except Exception as exc:
+            logger.warning("Could not queue admission application notification for %s: %s", addr, type(exc).__name__)
+    if recipients:
+        db.commit()
+
+    return {
+        "application_number": application.application_number,
+        "status": application.status,
+        "class_name": application.class_name,
+        "academic_year": application.academic_year,
+        "message": "Application received. The admissions office will contact the guardian for review, documents and fee verification. Admission is not confirmed yet.",
     }
 
 

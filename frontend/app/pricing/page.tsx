@@ -8,29 +8,30 @@ import PublicFooter from "@/components/public/PublicFooter";
 import DynamicPricingCalculator from "@/components/public/DynamicPricingCalculator";
 import PricingTable from "@/components/public/PricingTable";
 import RoiCalculator from "@/components/public/RoiCalculator";
+import { AVAILABLE_ADDONS, OPTIONAL_MODULES, PRICING_GOVERNANCE } from "@/lib/plans";
 
 export default function PricingPage() {
   const [showPresets, setShowPresets] = useState(false);
 
   const addOns = [
     {
-      name: "Extra AI Exam Question Credits",
-      price: "৳250",
-      unit: "per 500,000 tokens",
-      description: "Expand AI question generation quota for high-volume terminal examinations and practice question paper drafting."
+      name: AVAILABLE_ADDONS.ai_tokens_500k.name,
+      price: `৳${AVAILABLE_ADDONS.ai_tokens_500k.unitPriceBdt.toLocaleString()}`,
+      unit: `per ${AVAILABLE_ADDONS.ai_tokens_500k.unitsIncluded.toLocaleString()} tokens (draft)`,
+      description: "Optional extra Gemini token capacity for institutions exceeding their monthly AI drafting allowance.",
     },
     {
-      name: "WhatsApp Notification Alerts",
-      price: "৳0.80",
-      unit: "per verified alert",
-      description: "Direct WhatsApp parent notifications for real-time absence alerts, fee reminders, and terminal report card links."
+      name: AVAILABLE_ADDONS.sms_bundle_500.name,
+      price: `৳${AVAILABLE_ADDONS.sms_bundle_500.unitPriceBdt.toLocaleString()}`,
+      unit: `per ${AVAILABLE_ADDONS.sms_bundle_500.unitsIncluded} SMS credits (draft)`,
+      description: "Transactional SMS bundle for parent attendance and notice alerts via configured Bangladesh SMS gateways.",
     },
     {
-      name: "Custom School Domain & Managed SSL",
-      price: "৳500",
-      unit: "/month",
-      description: "Automated DNS hostname mapping for your official domain (e.g. school.edu.bd) with managed certificates."
-    }
+      name: OPTIONAL_MODULES.module_custom_domain.name,
+      price: `৳${OPTIONAL_MODULES.module_custom_domain.priceMonthlyBdt.toLocaleString()}`,
+      unit: "/month (draft)",
+      description: OPTIONAL_MODULES.module_custom_domain.description,
+    },
   ];
 
   return (
@@ -69,7 +70,10 @@ export default function PricingPage() {
               Flexible Capacity Add-ons
             </h2>
             <p className="text-slate-400 text-sm">
-              Scale communication, AI questions, and domain services independently as your campus expands.
+              Scale communication, AI capacity, and custom domain hosting independently as your campus expands.{" "}
+              <span className="text-amber-400 font-mono text-xs">
+                ({PRICING_GOVERNANCE.status} · {PRICING_GOVERNANCE.version})
+              </span>
             </p>
           </div>
 
