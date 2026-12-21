@@ -63,11 +63,16 @@ export async function generateMetadata({
   const canonicalUrl = canonicalDomain
     ? `https://${canonicalDomain}${subpath === "/" ? "" : subpath}`
     : undefined;
-  const ogImg = resolvePublicMediaUrl(
+  const configuredOgImage = resolvePublicMediaUrl(
     seo.og_image_url || brand.hero_image_url || brand.logo_url,
     site.slug,
     previewToken
   );
+  // Public, host-resolved fallback: every school gets a real share card even
+  // before an administrator uploads a dedicated OG asset.
+  const ogImg =
+    configuredOgImage ||
+    (canonicalDomain ? new URL("/opengraph-image", `https://${canonicalDomain}`).toString() : undefined);
   const logoSrc = resolvePublicMediaUrl(brand.logo_url, site.slug, previewToken);
 
   return {
