@@ -86,7 +86,7 @@ export default function SchoolSiteShell({
   const mapLinkHref =
     sanitizeSafeHttpUrl(brand.map_link) ||
     (site.slug === "kidsshine"
-      ? "https://www.google.com/maps/dir/?api=1&destination=Kids%20Shine%20International%20School%2C%20Ranir%20Bazar%20Road%2C%20Kandirpar%2C%20Cumilla%203500%2C%20Bangladesh&destination_place_id=ChIJzVco1RB_VDcRARD5lkuXphQ"
+      ? "https://www.google.com/maps/dir/?api=1&destination=23.4589905%2C91.1786901"
       : brand.google_place_id
         ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(schoolName)}&destination_place_id=${encodeURIComponent(String(brand.google_place_id))}`
         : brand.address || brand.address_bn
