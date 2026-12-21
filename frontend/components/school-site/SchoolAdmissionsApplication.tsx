@@ -4,7 +4,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, Loader2, ShieldCheck } from "lucide-react";
 import { useLanguage } from "@/components/providers";
-import { resolveApiUrl, trackSchoolConversion } from "@/lib/website-api";
+import { resolveApiUrl } from "@/lib/api-client";
+import { trackSchoolConversion } from "@/lib/website-api";
 import type { PublicSiteBootstrap } from "@/lib/website-api";
 
 type AdmissionSessionOption = {
