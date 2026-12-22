@@ -9,7 +9,8 @@ from fastapi.testclient import TestClient
 
 from app.core.database import Base
 from app.main import app
-from app.models.admission import AdmissionApplication, AdmissionSession
+from app.models.admission import AdmissionApplication, AdmissionReceipt, AdmissionSession
+from app.models.audit import AuditLog
 from app.models.domain import TenantDomain
 from app.models.notification import NotificationOutbox
 from app.models.tenant import SchoolProfile, Tenant, User
@@ -36,6 +37,8 @@ def isolated_db():
             WebsiteConfig.__table__,
             AdmissionSession.__table__,
             AdmissionApplication.__table__,
+            AdmissionReceipt.__table__,
+            AuditLog.__table__,
             NotificationOutbox.__table__,
         ],
     )
