@@ -37,7 +37,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  useEffect(() => {\n    document.documentElement.lang = language === "BN" ? "bn" : "en";\n    document.documentElement.dir = "ltr";\n  }, [language]);\n\n  const setLanguage = (lang: Language) => {
+  useEffect(() => {
+    document.documentElement.lang = language === "BN" ? "bn" : "en";
+    document.documentElement.dir = "ltr";
+  }, [language]);
+
+  const setLanguage = (lang: Language) => {
     setLanguageState(lang);
     try {
       localStorage.setItem("educationos_locale", lang);
