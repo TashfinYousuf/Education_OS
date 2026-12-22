@@ -63,16 +63,11 @@ export async function generateMetadata({
   const canonicalUrl = canonicalDomain
     ? `https://${canonicalDomain}${subpath === "/" ? "" : subpath}`
     : undefined;
-  const configuredOgImage = resolvePublicMediaUrl(
-    seo.og_image_url || brand.hero_image_url || brand.logo_url,
-    site.slug,
-    previewToken
-  );
-  // Public, host-resolved fallback: every school gets a real share card even
-  // before an administrator uploads a dedicated OG asset.
-  const ogImg =
-    configuredOgImage ||
-    (canonicalDomain ? new URL("/opengraph-image", `https://${canonicalDomain}`).toString() : undefined);
+  // Keep social cards on the school's own public host. Uploaded media URLs can
+  // expire or become unavailable; the generated image route is deterministic.
+  const ogImg = canonicalDomain
+    ? new URL("/opengraph-image", `https://${canonicalDomain}`).toString()
+    : undefined;
   const logoSrc = resolvePublicMediaUrl(brand.logo_url, site.slug, previewToken);
 
   return {
@@ -82,9 +77,9 @@ export async function generateMetadata({
     manifest: "/manifest.json",
     // Never inherit EducationOS icons on a tenant site; /favicon.ico resolves from this host.
     icons: {
-      icon: [{ url: logoSrc || "/favicon.ico", sizes: "any" }],
-      shortcut: [{ url: logoSrc || "/favicon.ico", sizes: "any" }],
-      apple: [{ url: logoSrc || "/favicon.ico", sizes: "any" }],
+      icon: [{ url: "/favicon.ico", sizes: "any", type: "image/svg+xml" }],
+      shortcut: [{ url: "/favicon.ico", sizes: "any", type: "image/svg+xml" }],
+      apple: [{ url: "/favicon.ico", sizes: "any", type: "image/svg+xml" }],
     },
     appleWebApp: {
       capable: true,
