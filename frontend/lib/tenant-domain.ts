@@ -254,6 +254,19 @@ export function evaluateDomainRoutingDecision(
   if (
     resolved.website_slug &&
     resolved.website_published &&
+    pathname === "/opengraph-image"
+  ) {
+    return {
+      action: "rewrite_site",
+      rewritePath: `/school/${resolved.website_slug}/opengraph-image`,
+      canonicalHost: effectiveCanonical,
+      preventIndexing,
+    };
+  }
+
+  if (
+    resolved.website_slug &&
+    resolved.website_published &&
     (pathname === "/sitemap.xml" || pathname === "/robots.txt" || pathname === "/manifest.json")
   ) {
     return {
