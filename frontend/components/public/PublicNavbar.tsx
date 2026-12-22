@@ -1,336 +1,88 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { 
-  School, 
-  Menu, 
-  X, 
-  ChevronDown, 
-  ShieldCheck, 
-  Cpu, 
-  BookOpen, 
-  Building2, 
-  GraduationCap, 
-  Sparkles,
-  Languages
-} from "lucide-react";
+import { Menu, X, ChevronDown, Sun, Moon, Languages, ArrowUpRight } from "lucide-react";
+import { useTheme } from "next-themes";
 import { useLanguage } from "@/components/providers";
 
 export default function PublicNavbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [solutionsOpen, setSolutionsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
   const { language, toggleLanguage, t } = useLanguage();
+  const { theme, setTheme } = useTheme();
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
-    };
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
+    setMounted(true);
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Close menus on route change
   useEffect(() => {
     setIsOpen(false);
     setSolutionsOpen(false);
   }, [pathname]);
 
+  const navClass = (href: string) =>
+    `rounded-full px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${pathname === href ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`;
+
   return (
-    <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled
-          ? "bg-slate-950/90 backdrop-blur-md border-b border-white/10 shadow-lg shadow-black/40"
-          : "bg-transparent border-b border-transparent"
-      }`}
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
-          {/* Brand Logo */}
-          <Link
-            href="/"
-            className="flex items-center gap-3 group focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-lg p-1"
-            aria-label="EducationOS Homepage"
-          >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-500 flex items-center justify-center shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
-              <School className="w-6 h-6 text-white" />
-            </div>
-            <div className="flex flex-col">
-              <span className="font-extrabold text-xl tracking-tight text-white flex items-center gap-1.5">
-                Education<span className="text-indigo-400">OS</span>
-                <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
-                  Enterprise
-                </span>
-              </span>
-            </div>
-          </Link>
+    <header className={`fixed inset-x-0 top-0 z-50 border-b transition-all duration-300 ${scrolled ? "border-border/80 bg-background/90 shadow-sm backdrop-blur-xl" : "border-transparent bg-background/75 backdrop-blur-md"}`}>
+      <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <Link href="/" className="group flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="EducationOS home">
+          <span className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-primary text-primary-foreground shadow-lg shadow-primary/20">
+            <span className="text-xl font-black tracking-[-0.08em]">E<span className="text-primary-foreground/70">O</span></span>
+          </span>
+          <span className="flex flex-col leading-none">
+            <span className="text-[19px] font-extrabold tracking-[-0.045em] text-foreground">Education<span className="text-primary">OS</span></span>
+            <span className="mt-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Institutional platform</span>
+          </span>
+        </Link>
 
-          {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-1" aria-label="Main Navigation">
-            {/* Solutions Dropdown */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setSolutionsOpen(!solutionsOpen)}
-                onBlur={() => setTimeout(() => setSolutionsOpen(false), 200)}
-                className="flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-300 hover:text-white rounded-lg hover:bg-white/5 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                aria-expanded={solutionsOpen}
-                aria-haspopup="true"
-              >
-                <span>{t("nav.solutions")}</span>
-                <ChevronDown
-                  size={14}
-                  className={`transition-transform duration-200 ${solutionsOpen ? "rotate-180" : ""}`}
-                />
-              </button>
-
-              {solutionsOpen && (
-                <div className="absolute top-full left-0 w-72 mt-2 p-2 bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl backdrop-blur-xl animate-in fade-in-0 zoom-in-95">
-                  <Link
-                    href="/solutions/schools"
-                    className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-white/5 transition-colors group"
-                  >
-                    <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-400 group-hover:bg-indigo-500/20">
-                      <School size={18} />
-                    </div>
-                    <div>
-                      <div className="text-sm font-semibold text-white">{t("nav.schools")}</div>
-                      <div className="text-xs text-slate-400">K-12 formal schools, routines & NCTB grading</div>
-                    </div>
-                  </Link>
-
-                  <Link
-                    href="/solutions/colleges"
-                    className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-white/5 transition-colors group"
-                  >
-                    <div className="p-2 rounded-lg bg-blue-500/10 text-blue-400 group-hover:bg-blue-500/20">
-                      <Building2 size={18} />
-                    </div>
-                    <div>
-                      <div className="text-sm font-semibold text-white">{t("nav.colleges")}</div>
-                      <div className="text-xs text-slate-400">Intermediate & higher secondary campuses</div>
-                    </div>
-                  </Link>
-
-                  <Link
-                    href="/solutions/academies"
-                    className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-white/5 transition-colors group"
-                  >
-                    <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 group-hover:bg-emerald-500/20">
-                      <GraduationCap size={18} />
-                    </div>
-                    <div>
-                      <div className="text-sm font-semibold text-white">{t("nav.academies")}</div>
-                      <div className="text-xs text-slate-400">Batches, model tests & negative marking</div>
-                    </div>
-                  </Link>
-                </div>
-              )}
-            </div>
-
-            <Link
-              href="/features"
-              className={`px-3.5 py-2 text-sm font-medium rounded-lg transition-colors ${
-                pathname === "/features"
-                  ? "text-indigo-400 bg-indigo-500/10"
-                  : "text-slate-300 hover:text-white hover:bg-white/5"
-              }`}
-            >
-              {t("nav.features")}
-            </Link>
-
-            <Link
-              href="/pricing"
-              className={`px-3.5 py-2 text-sm font-medium rounded-lg transition-colors ${
-                pathname === "/pricing"
-                  ? "text-indigo-400 bg-indigo-500/10"
-                  : "text-slate-300 hover:text-white hover:bg-white/5"
-              }`}
-            >
-              {t("nav.pricing")}
-            </Link>
-
-            <Link
-              href="/technology"
-              className={`px-3.5 py-2 text-sm font-medium rounded-lg transition-colors ${
-                pathname === "/technology"
-                  ? "text-indigo-400 bg-indigo-500/10"
-                  : "text-slate-300 hover:text-white hover:bg-white/5"
-              }`}
-            >
-              {t("nav.technology")}
-            </Link>
-
-            <Link
-              href="/security"
-              className={`px-3.5 py-2 text-sm font-medium rounded-lg transition-colors ${
-                pathname === "/security"
-                  ? "text-indigo-400 bg-indigo-500/10"
-                  : "text-slate-300 hover:text-white hover:bg-white/5"
-              }`}
-            >
-              {t("nav.security")}
-            </Link>
-
-            <Link
-              href="/docs"
-              className={`px-3.5 py-2 text-sm font-medium rounded-lg transition-colors ${
-                pathname === "/docs"
-                  ? "text-indigo-400 bg-indigo-500/10"
-                  : "text-slate-300 hover:text-white hover:bg-white/5"
-              }`}
-            >
-              {t("nav.docs")}
-            </Link>
-          </nav>
-
-          {/* Right Action Buttons */}
-          <div className="hidden lg:flex items-center gap-3">
-            {/* Language Switcher */}
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full bg-slate-900 border border-slate-700 text-slate-300 hover:text-white hover:border-slate-500 transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              aria-label={`Switch language to ${language === "EN" ? "Bangla" : "English"}`}
-            >
-              <Languages size={13} className="text-indigo-400" />
-              <span>{language === "EN" ? "বাংলা" : "EN"}</span>
+        <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
+          <div className="relative">
+            <button type="button" onClick={() => setSolutionsOpen(v => !v)} aria-expanded={solutionsOpen} className={`${navClass("/solutions")} inline-flex items-center gap-1`}>
+              {t("nav.solutions")} <ChevronDown size={14} className={solutionsOpen ? "rotate-180 transition-transform" : "transition-transform"} />
             </button>
-
-            {/* Login Link */}
-            <Link
-              href="/login"
-              className="px-4 py-2 text-sm font-medium text-slate-200 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
-            >
-              {t("nav.login")}
-            </Link>
-
-            {/* Start Trial CTA */}
-            <Link
-              href="/onboard"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 via-indigo-500 to-blue-600 hover:from-indigo-500 hover:to-blue-500 shadow-md shadow-indigo-500/25 transition-all hover:scale-[1.02] active:scale-[0.98]"
-            >
-              <Sparkles size={14} className="text-indigo-200" />
-              <span>{t("nav.getStarted")}</span>
-            </Link>
+            {solutionsOpen && <div className="absolute left-0 top-full mt-3 w-72 rounded-2xl border border-border bg-popover p-2 shadow-2xl">
+              {[["/solutions/schools","nav.schools"],["/solutions/colleges","nav.colleges"],["/solutions/academies","nav.academies"]].map(([href,key]) => <Link key={href} href={href} className="block rounded-xl px-4 py-3 text-sm font-medium text-popover-foreground hover:bg-accent">{t(key)}</Link>)}
+            </div>}
           </div>
+          <Link href="/features" className={navClass("/features")}>{t("nav.features")}</Link>
+          <Link href="/pricing" className={navClass("/pricing")}>{t("nav.pricing")}</Link>
+          <Link href="/technology" className={navClass("/technology")}>{t("nav.technology")}</Link>
+          <Link href="/security" className={navClass("/security")}>{t("nav.security")}</Link>
+        </nav>
 
-          {/* Mobile Menu Hamburger Button */}
-          <div className="flex items-center gap-2 lg:hidden">
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              className="px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-900 border border-slate-700 text-slate-300"
-              aria-label="Toggle language"
-            >
-              {language === "EN" ? "বাংলা" : "EN"}
-            </button>
+        <div className="hidden items-center gap-2 lg:flex">
+          <button type="button" onClick={toggleLanguage} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-semibold text-foreground hover:bg-accent" aria-label="Switch language">
+            <Languages size={15}/>{language === "EN" ? "বাংলা" : "English"}
+          </button>
+          <button type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border text-foreground hover:bg-accent" aria-label="Toggle color theme">
+            {mounted && theme === "dark" ? <Sun size={16}/> : <Moon size={16}/>}
+          </button>
+          <Link href="/login" className="rounded-full px-3.5 py-2 text-sm font-semibold text-foreground hover:bg-accent">{t("nav.login")}</Link>
+          <Link href="/contact" className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 transition hover:-translate-y-0.5 hover:shadow-lg">{t("nav.getStarted")}<ArrowUpRight size={15}/></Link>
+        </div>
 
-            <button
-              type="button"
-              onClick={() => setIsOpen(!isOpen)}
-              className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              aria-expanded={isOpen}
-              aria-label="Toggle mobile menu"
-            >
-              {isOpen ? <X size={24} /> : <Menu size={24} />}
-            </button>
-          </div>
+        <div className="flex items-center gap-2 lg:hidden">
+          <button type="button" onClick={toggleLanguage} className="rounded-full border border-border px-3 py-2 text-xs font-bold text-foreground" aria-label="Switch language">{language === "EN" ? "বাং" : "EN"}</button>
+          <button type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-foreground" aria-label="Toggle color theme">{mounted && theme === "dark" ? <Sun size={16}/> : <Moon size={16}/>}</button>
+          <button type="button" onClick={() => setIsOpen(v => !v)} className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-foreground" aria-label={isOpen ? "Close menu" : "Open menu"}>{isOpen ? <X size={19}/> : <Menu size={19}/>}</button>
         </div>
       </div>
-
-      {/* Mobile Drawer */}
-      {isOpen && (
-        <div className="lg:hidden bg-slate-950/95 border-b border-slate-800 px-4 pt-3 pb-6 space-y-3 backdrop-blur-xl animate-in slide-in-from-top-4">
-          <div className="space-y-1">
-            <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 px-3 py-1">
-              {t("nav.solutions")}
-            </div>
-            <Link
-              href="/solutions/schools"
-              className="block px-3 py-2 text-base font-medium text-slate-200 hover:bg-white/5 rounded-lg"
-            >
-              {t("nav.schools")}
-            </Link>
-            <Link
-              href="/solutions/colleges"
-              className="block px-3 py-2 text-base font-medium text-slate-200 hover:bg-white/5 rounded-lg"
-            >
-              {t("nav.colleges")}
-            </Link>
-            <Link
-              href="/solutions/academies"
-              className="block px-3 py-2 text-base font-medium text-slate-200 hover:bg-white/5 rounded-lg"
-            >
-              {t("nav.academies")}
-            </Link>
-          </div>
-
-          <div className="pt-2 border-t border-slate-800 space-y-1">
-            <Link
-              href="/features"
-              className="block px-3 py-2 text-base font-medium text-slate-200 hover:bg-white/5 rounded-lg"
-            >
-              {t("nav.features")}
-            </Link>
-            <Link
-              href="/pricing"
-              className="block px-3 py-2 text-base font-medium text-slate-200 hover:bg-white/5 rounded-lg"
-            >
-              {t("nav.pricing")}
-            </Link>
-            <Link
-              href="/technology"
-              className="block px-3 py-2 text-base font-medium text-slate-200 hover:bg-white/5 rounded-lg"
-            >
-              {t("nav.technology")}
-            </Link>
-            <Link
-              href="/security"
-              className="block px-3 py-2 text-base font-medium text-slate-200 hover:bg-white/5 rounded-lg"
-            >
-              {t("nav.security")}
-            </Link>
-            <Link
-              href="/docs"
-              className="block px-3 py-2 text-base font-medium text-slate-200 hover:bg-white/5 rounded-lg"
-            >
-              {t("nav.docs")}
-            </Link>
-            <Link
-              href="/help"
-              className="block px-3 py-2 text-base font-medium text-slate-200 hover:bg-white/5 rounded-lg"
-            >
-              {t("nav.help")}
-            </Link>
-            <Link
-              href="/contact"
-              className="block px-3 py-2 text-base font-medium text-slate-200 hover:bg-white/5 rounded-lg"
-            >
-              {t("nav.contact")}
-            </Link>
-          </div>
-
-          <div className="pt-4 border-t border-slate-800 space-y-2">
-            <Link
-              href="/login"
-              className="block w-full text-center py-2.5 rounded-xl text-sm font-semibold text-white bg-slate-900 border border-slate-700"
-            >
-              {t("nav.login")}
-            </Link>
-            <Link
-              href="/onboard"
-              className="block w-full text-center py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 to-blue-600"
-            >
-              {t("nav.getStarted")}
-            </Link>
-          </div>
-        </div>
-      )}
+      {isOpen && <div className="border-t border-border bg-background/95 px-4 pb-5 pt-3 shadow-xl backdrop-blur-xl lg:hidden">
+        <nav className="mx-auto flex max-w-7xl flex-col gap-1" aria-label="Mobile navigation">
+          {[["/solutions","nav.solutions"],["/features","nav.features"],["/pricing","nav.pricing"],["/technology","nav.technology"],["/security","nav.security"],["/login","nav.login"]].map(([href,key]) => <Link key={href} href={href} className="rounded-xl px-4 py-3 text-sm font-semibold text-foreground hover:bg-accent">{t(key)}</Link>)}
+          <Link href="/contact" className="mt-2 rounded-xl bg-primary px-4 py-3 text-center text-sm font-bold text-primary-foreground">{t("nav.getStarted")}</Link>
+        </nav>
+      </div>}
     </header>
   );
 }
-
