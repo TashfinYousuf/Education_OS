@@ -13,7 +13,7 @@ export default function PWAInstallPrompt() {
   const [isStandalone, setIsStandalone] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
-  const [isPlatformHost, setIsPlatformHost] = useState(false);
+  const [isPlatformHost, setIsPlatformHost] = useState(false);\n  const [bannerAllowed, setBannerAllowed] = useState(false);\n  const BANNER_SEEN_KEY = "educationos_pwa_prompt_seen_v1";
 
   useEffect(() => {
     const host = window.location.hostname.toLowerCase();
@@ -63,7 +63,7 @@ export default function PWAInstallPrompt() {
       return;
     }
 
-    setIsPlatformHost(true);
+    setIsPlatformHost(true);\n    // One prompt per tab session: reloads and route changes must not nag users.\n    let alreadyShown = false;\n    try { alreadyShown = window.sessionStorage.getItem(BANNER_SEEN_KEY) === "1"; } catch { /* storage may be blocked */ }\n    setBannerAllowed(!alreadyShown);
     // Register EducationOS PWA only on platform-owned hosts.
     registerServiceWorker();
 
@@ -76,7 +76,7 @@ export default function PWAInstallPrompt() {
     // 3. Detect iOS Safari
     const userAgent = window.navigator.userAgent.toLowerCase();
     const isIosDevice = /iphone|ipad|ipod/.test(userAgent);
-    setIsIOS(isIosDevice);
+    setIsIOS(isIosDevice);\n    if (isIosDevice && !isInStandaloneMode && !alreadyShown) {\n      setShowInstallBanner(true);\n      try { window.sessionStorage.setItem(BANNER_SEEN_KEY, "1"); } catch { /* best effort */ }\n    }
 
     // 4. Listen for Chrome/Edge/Android beforeinstallprompt
     const handleBeforeInstallPrompt = (e: Event) => {
@@ -99,7 +99,7 @@ export default function PWAInstallPrompt() {
     };
   }, []);
 
-  const handleInstallClick = async () => {
+  const dismissBanner = () => {\n    setShowInstallBanner(false);\n    setShowIOSGuide(false);\n    try { window.sessionStorage.setItem(BANNER_SEEN_KEY, "1"); } catch { /* best effort */ }\n  };\n\n  const handleInstallClick = async () => {
     if (deferredPrompt) {
       deferredPrompt.prompt();
       const choiceResult = await deferredPrompt.userChoice;
@@ -124,12 +124,12 @@ export default function PWAInstallPrompt() {
 
   if (!isPlatformHost) return null;
   if (pathname?.startsWith("/school") || pathname?.startsWith("/portal")) return null;
-  if (isStandalone && pushEnabled) return null;
+  if (isStandalone && pushEnabled) return null;\n  if (!bannerAllowed && !showInstallBanner) return null;
 
   return (
     <>
       {/* Top/Floating Install & Reminder Bar */}
-      {(!isStandalone && (showInstallBanner || isIOS)) && (
+      {(!isStandalone && showInstallBanner && (deferredPrompt || isIOS)) && (
         <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-99999 bg-[#0c0c0e] border border-blue-500/30 text-white p-4 rounded-3xl shadow-2xl space-y-3 animate-in slide-in-from-bottom-5">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-2.5">
@@ -142,7 +142,7 @@ export default function PWAInstallPrompt() {
               </div>
             </div>
             <button
-              onClick={() => setShowInstallBanner(false)}
+              onClick={dismissBanner}
               className="text-gray-500 hover:text-white p-1"
             >
               <X size={15} />
@@ -177,7 +177,7 @@ export default function PWAInstallPrompt() {
           <div className="bg-[#0f0f11] border border-white/10 text-white rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
             <div className="flex justify-between items-center">
               <h4 className="font-bold text-sm">Install on iPhone / iPad</h4>
-              <button onClick={() => setShowIOSGuide(false)} className="text-gray-400 hover:text-white">
+              <button onClick={dismissBanner} className="text-gray-400 hover:text-white">
                 <X size={18} />
               </button>
             </div>
