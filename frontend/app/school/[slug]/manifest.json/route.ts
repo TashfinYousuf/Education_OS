@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { fetchPublicBootstrap } from "@/lib/website-api";
+import { fetchPublicBootstrap, resolvePublicMediaUrl } from "@/lib/website-api";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +17,14 @@ export async function GET(
   }
   const brand = site.brand_identity || {};
   const theme = site.theme_config || {};
+  const tenantLogo = resolvePublicMediaUrl(brand.logo_url, site.slug);
+  const icons = [
+    ...(tenantLogo
+      ? [{ src: tenantLogo, sizes: "512x512", purpose: "any" }]
+      : []),
+    { src: "/favicon.ico", sizes: "any", type: "image/svg+xml", purpose: "any" },
+  ];
+
   return NextResponse.json(
     {
       id: "/",
@@ -32,7 +40,7 @@ export async function GET(
       lang: "bn",
       dir: "ltr",
       categories: ["education"],
-      icons: [{ src: "/favicon.ico", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+      icons,
     },
     {
       headers: {
