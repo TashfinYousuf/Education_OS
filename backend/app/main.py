@@ -67,6 +67,7 @@ from app.api.endpoints import billing
 from app.api.endpoints import domains as domains_endpoints
 from app.api.endpoints import email as email_endpoints
 from app.api.endpoints import website as website_endpoints
+from app.api.endpoints import platform_owner as platform_owner_endpoints
 from app.services.domain_service import is_allowed_dynamic_origin
 
 from app.api.endpoints.dashboard import router as dashboard_router
@@ -252,6 +253,7 @@ app.include_router(email_endpoints.webhook_router, prefix=f"{settings.API_V1_STR
 app.include_router(domains_endpoints.router, prefix=f"{settings.API_V1_STR}/domains", tags=["Multi-Tenant Domains"])
 app.include_router(website_endpoints.public_router, prefix=f"{settings.API_V1_STR}/public/site", tags=["Public Institutional Website"])
 app.include_router(website_endpoints.admin_router, prefix=f"{settings.API_V1_STR}/website/admin", tags=["Institutional Website CMS & Lead CRM"])
+app.include_router(platform_owner_endpoints.router, prefix=f"{settings.API_V1_STR}/platform", tags=["Platform Owner Control Center"])
 app.include_router(workspaces.router, prefix=f"{settings.API_V1_STR}/workspaces", tags=["Workspaces & School vs Academy Switcher"])
 
 
