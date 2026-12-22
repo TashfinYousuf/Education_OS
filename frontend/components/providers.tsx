@@ -24,7 +24,7 @@ export function useLanguage() {
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  const [language, setLanguageState] = useState<Language>("EN");
+  const [language, setLanguageState] = useState<Language>("BN");
 
   useEffect(() => {
     try {
@@ -37,7 +37,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const setLanguage = (lang: Language) => {
+  useEffect(() => {\n    document.documentElement.lang = language === "BN" ? "bn" : "en";\n    document.documentElement.dir = "ltr";\n  }, [language]);\n\n  const setLanguage = (lang: Language) => {
     setLanguageState(lang);
     try {
       localStorage.setItem("educationos_locale", lang);
@@ -56,7 +56,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <NextThemesProvider attribute="class" defaultTheme="system" enableSystem>
+    <NextThemesProvider attribute="class" defaultTheme="light" enableSystem={false}>
       <LanguageContext.Provider value={{ language, toggleLanguage, setLanguage, t }}>
         <InstitutionProvider>
           {children}
