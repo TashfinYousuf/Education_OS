@@ -19,7 +19,9 @@ from __future__ import annotations
 import csv
 import datetime
 import hashlib
+import hmac
 import io
+import json
 import logging
 import os
 import secrets
@@ -54,10 +56,13 @@ from app.api.deps import (
 from app.core.database import get_db as get_public_db
 from app.core.rbac import Permission, has_permission
 from app.core.security import TokenError, decode_token
+from app.core.config import settings
 from app.models.academic import ClassRoutine, GradeLevel, Subject
-from app.models.admission import AdmissionApplication, AdmissionSession
+from app.models.admission import AdmissionApplication, AdmissionReceipt, AdmissionSession
 from app.models.audit import AuditLog
+from app.models.billing import BillingWebhookEvent
 from app.models.exam import Exam
+from app.models.finance import Invoice, InvoiceStatus
 from app.models.notice import Notice
 from app.models.storage import UploadedAsset
 from app.models.users import Teacher
@@ -1517,6 +1522,221 @@ def get_public_admission_options(
     return {"sessions": options, "application_enabled": bool(admission_cfg.get("online_application_enabled", True))}
 
 
+def _resolve_expected_admission_fee(session: Optional[AdmissionSession], class_name: str, fee_category: str = "APPLICATION_FEE") -> Decimal:
+    if not session:
+        return Decimal("0.00")
+    if fee_category == "APPLICATION_FEE":
+        return Decimal(str(session.application_fee or Decimal("0.00")))
+    if isinstance(session.class_fees, dict) and class_name in session.class_fees:
+        try:
+            return Decimal(str(session.class_fees[class_name]))
+        except Exception:
+            pass
+    return Decimal(str(session.final_admission_fee or Decimal("0.00")))
+
+
+def _is_live_admission_gateway_configured() -> bool:
+    return bool(
+        (getattr(settings, "PAYMENT_WEBHOOK_SECRET", None) or "").strip()
+        and (getattr(settings, "PAYMENT_CHECKOUT_BASE_URL", None) or "").strip()
+    )
+
+
+def _build_admission_payment_options(
+    db: Session,
+    tenant_id: str,
+    cfg: WebsiteConfig,
+    session: Optional[AdmissionSession],
+    class_name: str,
+) -> Dict[str, Any]:
+    profile = get_institution_profile(db, str(tenant_id))
+    brand = cfg.brand_identity if isinstance(cfg.brand_identity, dict) else {}
+    gateway_live = _is_live_admission_gateway_configured()
+    app_fee = float(_resolve_expected_admission_fee(session, class_name, "APPLICATION_FEE"))
+    final_fee = float(_resolve_expected_admission_fee(session, class_name, "FINAL_ADMISSION_FEE"))
+    return {
+        "currency": "BDT",
+        "application_fee": app_fee,
+        "final_admission_fee": final_fee,
+        "office_payment": {
+            "available": True,
+            "school_name": profile.name or brand.get("school_name") or "School",
+            "phone": profile.phone or brand.get("primary_phone") or "",
+            "address": profile.address or brand.get("address") or "",
+            "instructions": (
+                "Visit the institution's admissions or finance counter with your application reference "
+                "and provisional receipt to complete verification and payment."
+            ),
+        },
+        "online_gateway": {
+            "available": gateway_live,
+            "supported_gateways": ["bkash", "nagad", "sslcommerz"] if gateway_live else [],
+            "status_message": (
+                "Online payment gateway checkout is available."
+                if gateway_live
+                else "Online payment gateway is not currently active. Please pay at the office counter or submit manual payment evidence."
+            ),
+        },
+        "manual_payment": {
+            "available": True,
+            "supported_channels": ["bKash", "Nagad", "Rocket", "Bank Transfer", "Office Counter"],
+            "requires_admin_verification": True,
+        },
+    }
+
+
+def _serialize_public_receipt(rcp: AdmissionReceipt) -> Dict[str, Any]:
+    payload = rcp.receipt_payload if isinstance(rcp.receipt_payload, dict) else {}
+    return {
+        "receipt_number": rcp.receipt_number,
+        "fee_category": rcp.fee_category,
+        "receipt_type": payload.get("receipt_type") or ("PROVISIONAL" if rcp.fee_category == "PROVISIONAL_APPLICATION" else "FINAL"),
+        "status": payload.get("status") or "VERIFIED",
+        "amount_paid": float(rcp.amount_paid or 0),
+        "currency": rcp.currency,
+        "payment_method": rcp.payment_method,
+        "transaction_reference": rcp.transaction_reference,
+        "disclaimer": payload.get("disclaimer"),
+        "issued_at": rcp.issued_at.isoformat() if rcp.issued_at else None,
+        "payload": {
+            "application_number": payload.get("application_number"),
+            "student_name": payload.get("student_name"),
+            "class_name": payload.get("class_name"),
+            "academic_year": payload.get("academic_year"),
+            "school_name": payload.get("school_name"),
+            "status": payload.get("status"),
+            "disclaimer": payload.get("disclaimer"),
+        },
+    }
+
+
+def _ensure_provisional_receipt(
+    db: Session,
+    tenant_id: str,
+    application: AdmissionApplication,
+    school_name: str,
+) -> AdmissionReceipt:
+    tid = str(tenant_id)
+    existing = (
+        db.query(AdmissionReceipt)
+        .filter(
+            AdmissionReceipt.tenant_id == tid,
+            AdmissionReceipt.application_id == application.id,
+            AdmissionReceipt.fee_category == "PROVISIONAL_APPLICATION",
+        )
+        .first()
+    )
+    if existing:
+        return existing
+
+    now = datetime.datetime.now(datetime.timezone.utc)
+    year = str(application.academic_year or now.year)[:10]
+    receipt_num = f"PRV-{year}-{secrets.token_hex(4).upper()}"
+    while (
+        db.query(AdmissionReceipt.id)
+        .filter(AdmissionReceipt.tenant_id == tid, AdmissionReceipt.receipt_number == receipt_num)
+        .first()
+    ):
+        receipt_num = f"PRV-{year}-{secrets.token_hex(4).upper()}"
+
+    disclaimer = (
+        "Provisional receipt only — application received; admission is pending payment "
+        "verification and institutional approval. Not proof of completed enrollment."
+    )
+    snapshot = {
+        "receipt_type": "PROVISIONAL",
+        "receipt_number": receipt_num,
+        "status": "PENDING_PAYMENT_VERIFICATION",
+        "application_number": application.application_number,
+        "student_name": f"{application.first_name} {application.last_name}".strip(),
+        "class_name": application.class_name,
+        "academic_year": application.academic_year,
+        "guardian_name": application.guardian_name,
+        "school_name": school_name,
+        "amount_paid": 0.0,
+        "currency": "BDT",
+        "disclaimer": disclaimer,
+        "issued_at": now.isoformat(),
+        "institution_tenant_id": tid,
+    }
+    provisional = AdmissionReceipt(
+        tenant_id=tid,
+        receipt_number=receipt_num,
+        application_id=application.id,
+        student_id=application.enrolled_student_id,
+        invoice_id=None,
+        amount_paid=Decimal("0.00"),
+        currency="BDT",
+        payment_method="PROVISIONAL_PENDING",
+        transaction_reference=application.application_number,
+        fee_category="PROVISIONAL_APPLICATION",
+        receipt_payload=snapshot,
+        issued_by_user_id="system_public_intake",
+        issued_at=now,
+    )
+    db.add(provisional)
+    db.flush()
+    return provisional
+
+
+def _find_duplicate_tx_reference(db: Session, tenant_id: str, tx_ref: str, exclude_application_id: Optional[uuid.UUID] = None) -> bool:
+    clean_ref = tx_ref.strip().lower()
+    if not clean_ref:
+        return False
+    tid = str(tenant_id)
+    existing_rcp = (
+        db.query(AdmissionReceipt)
+        .filter(
+            AdmissionReceipt.tenant_id == tid,
+            func.lower(AdmissionReceipt.transaction_reference) == clean_ref,
+        )
+        .first()
+    )
+    if existing_rcp and (exclude_application_id is None or existing_rcp.application_id != exclude_application_id):
+        return True
+    if existing_rcp and existing_rcp.fee_category != "PROVISIONAL_APPLICATION":
+        return True
+
+    apps = (
+        db.query(AdmissionApplication.id, AdmissionApplication.documents_metadata)
+        .filter(AdmissionApplication.tenant_id == tid)
+        .all()
+    )
+    for app_id, docs_raw in apps:
+        docs = docs_raw if isinstance(docs_raw, dict) else {}
+        subs = docs.get("payment_submissions") or []
+        if not isinstance(subs, list):
+            continue
+        for sub in subs:
+            if not isinstance(sub, dict):
+                continue
+            sub_ref = str(sub.get("transaction_id") or sub.get("transaction_reference") or "").strip().lower()
+            sub_status = str(sub.get("status") or "").upper()
+            if sub_ref == clean_ref and sub_status != "REJECTED":
+                return True
+    return False
+
+
+class PublicManualPaymentPayload(BaseModel):
+    application_number: str = Field(..., min_length=4, max_length=64)
+    guardian_phone: str = Field(..., min_length=7, max_length=32)
+    fee_category: str = Field(default="APPLICATION_FEE", pattern="^(APPLICATION_FEE|FINAL_ADMISSION_FEE)$")
+    payment_channel: str = Field(..., min_length=2, max_length=50)
+    sender_number: str = Field(..., min_length=4, max_length=40)
+    transaction_id: str = Field(..., min_length=4, max_length=100)
+    amount_paid: Decimal = Field(..., gt=Decimal("0.00"), max_digits=12, decimal_places=2)
+    paid_at: Optional[str] = Field(None, max_length=64)
+    evidence_asset_id: Optional[str] = Field(None, max_length=64)
+    notes: Optional[str] = Field(None, max_length=500)
+
+
+class PublicPaymentIntentPayload(BaseModel):
+    application_number: str = Field(..., min_length=4, max_length=64)
+    guardian_phone: str = Field(..., min_length=7, max_length=32)
+    fee_category: str = Field(default="APPLICATION_FEE", pattern="^(APPLICATION_FEE|FINAL_ADMISSION_FEE)$")
+    gateway: str = Field(..., pattern="^(bkash|nagad|sslcommerz|BKASH|NAGAD|SSLCOMMERZ)$")
+
+
 @public_router.post("/admissions/apply", status_code=status.HTTP_201_CREATED)
 def submit_public_admission_application(
     payload: PublicAdmissionApplicationPayload,
@@ -1604,12 +1824,22 @@ def submit_public_admission_application(
         .first()
     )
     if existing_app:
+        profile = get_institution_profile(db, str(tenant_id))
+        school_name = profile.name or (cfg.brand_identity or {}).get("school_name") or "School"
+        provisional = _ensure_provisional_receipt(db, str(tenant_id), existing_app, school_name)
+        db.commit()
+        db.refresh(provisional)
         return {
             "application_number": existing_app.application_number,
             "status": existing_app.status,
+            "payment_status": existing_app.payment_status,
+            "final_fee_payment_status": existing_app.final_fee_payment_status,
             "class_name": existing_app.class_name,
             "academic_year": existing_app.academic_year,
             "is_duplicate": True,
+            "provisional_receipt": _serialize_public_receipt(provisional),
+            "payment_options": _build_admission_payment_options(db, str(tenant_id), cfg, session, class_name),
+            "tracking_path": "/api/v1/public/site/admissions/track",
             "message": "An active admission application for this student already exists. Use your application reference to track status.",
         }
 
@@ -1628,7 +1858,8 @@ def submit_public_admission_application(
         raise HTTPException(status_code=503, detail="Unable to allocate an application reference. Please retry.")
 
     now = datetime.datetime.now(datetime.timezone.utc)
-    final_fee = session.final_admission_fee or Decimal("0.00")
+    app_fee = session.application_fee or Decimal("0.00")
+    final_fee = _resolve_expected_admission_fee(session, class_name, "FINAL_ADMISSION_FEE")
     application = AdmissionApplication(
         tenant_id=str(tenant_id),
         session_id=session.id,
@@ -1653,7 +1884,7 @@ def submit_public_admission_application(
         permanent_address=payload.permanent_address.strip() if payload.permanent_address else None,
         address=payload.present_address.strip(),
         declaration_accepted=True,
-        application_fee=Decimal("0.00"),
+        application_fee=app_fee,
         final_admission_fee=final_fee,
         payment_status="PENDING",
         final_fee_payment_status="PENDING",
@@ -1661,13 +1892,34 @@ def submit_public_admission_application(
             "submission_channel": "PUBLIC_WEBSITE",
             "document_review": "PENDING",
             "contact_consent": {"accepted": True, "recorded_at": now.isoformat()},
+            "payment_submissions": [],
+            "payment_intents": [],
         },
         submitted_at=now,
     )
     db.add(application)
     try:
+        db.flush()
+        profile = get_institution_profile(db, str(tenant_id))
+        school_name = profile.name or (cfg.brand_identity or {}).get("school_name") or "School"
+        provisional = _ensure_provisional_receipt(db, str(tenant_id), application, school_name)
+        db.add(AuditLog(
+            tenant_id=str(tenant_id),
+            timestamp=now,
+            actor_id="public_guardian",
+            action_type="admission.application_submitted",
+            target_entity=application.application_number,
+            risk_level="Low",
+            event_payload={
+                "application_id": str(application.id),
+                "class_name": class_name,
+                "academic_year": year,
+                "provisional_receipt_number": provisional.receipt_number,
+            },
+        ))
         db.commit()
         db.refresh(application)
+        db.refresh(provisional)
     except Exception:
         db.rollback()
         logger.exception("Public admission application persistence failed")
@@ -1677,6 +1929,7 @@ def submit_public_admission_application(
     recipients = _resolve_lead_notification_recipients(db, str(tenant_id), cfg)
     profile = get_institution_profile(db, str(tenant_id))
     school_name = profile.name or (cfg.brand_identity or {}).get("school_name") or "School"
+    queued_any = False
     for addr in recipients:
         try:
             item = enqueue_templated_email(
@@ -1692,25 +1945,610 @@ def submit_public_admission_application(
                     "intended_class": class_name,
                     "contact_number": clean_phone,
                     "whatsapp_number": "",
-                    "inquiry_message": "Full online admission application submitted. Documents and fee verification are pending school review.",
+                    "inquiry_message": (
+                        f"Full online admission application submitted. Provisional receipt "
+                        f"{provisional.receipt_number} issued. Payment & document verification pending."
+                    ),
                     "dashboard_url": "/dashboard/admissions",
                 },
                 idempotency_key=f"public_admission_application:{application.id}:{addr}",
                 commit=False,
             )
             if item:
+                queued_any = True
                 schedule_background_dispatch(background_tasks, db, item)
         except Exception as exc:
             logger.warning("Could not queue admission application notification for %s: %s", addr, type(exc).__name__)
-    if recipients:
+
+    if application.guardian_email:
+        try:
+            g_item = enqueue_templated_email(
+                db=db,
+                tenant_id=str(tenant_id),
+                to_email=application.guardian_email,
+                template_key="admission_provisional_receipt",
+                context={
+                    "school_name": school_name,
+                    "application_number": application.application_number,
+                    "provisional_receipt_number": provisional.receipt_number,
+                    "student_name": student_name,
+                    "class_name": class_name,
+                    "academic_year": year,
+                    "guardian_name": application.guardian_name,
+                },
+                idempotency_key=f"admission_provisional_receipt:{application.id}:{application.guardian_email}",
+                commit=False,
+            )
+            if g_item:
+                queued_any = True
+                schedule_background_dispatch(background_tasks, db, g_item)
+        except Exception as exc:
+            logger.warning("Could not queue guardian provisional receipt email: %s", type(exc).__name__)
+
+    if queued_any:
         db.commit()
 
     return {
         "application_number": application.application_number,
         "status": application.status,
+        "payment_status": application.payment_status,
+        "final_fee_payment_status": application.final_fee_payment_status,
         "class_name": application.class_name,
         "academic_year": application.academic_year,
-        "message": "Application received. The admissions office will contact the guardian for review, documents and fee verification. Admission is not confirmed yet.",
+        "provisional_receipt": _serialize_public_receipt(provisional),
+        "payment_options": _build_admission_payment_options(db, str(tenant_id), cfg, session, class_name),
+        "tracking_path": "/api/v1/public/site/admissions/track",
+        "message": "Application received and provisional receipt issued. Admission is pending payment verification and office approval.",
+    }
+
+
+@public_router.post("/admissions/manual-payment/evidence", status_code=status.HTTP_201_CREATED)
+async def upload_public_admission_payment_evidence(
+    request: Request,
+    application_number: str = Form(..., min_length=4, max_length=64),
+    guardian_phone: str = Form(..., min_length=7, max_length=32),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_public_db),
+):
+    """
+    Uploads private manual payment evidence (JPEG/PNG/WebP/PDF, max 5MB) bound strictly
+    to an origin-resolved tenant and verified (application_number, guardian_phone).
+    Files are ALWAYS stored with is_public=False.
+    """
+    client_ip = (
+        request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        or (request.client.host if request.client else "unknown")
+    )
+    if not check_inquiry_rate_limit(client_ip):
+        raise HTTPException(status_code=429, detail="Too many requests. Please wait before retrying.")
+    try:
+        clean_phone = normalize_bd_phone(guardian_phone)
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail=str(err))
+
+    hostname = _public_site_origin_hostname(request)
+    tenant_id, _, _, _ = _require_resolved_public_site(db, request, None, hostname)
+    app_row = (
+        db.query(AdmissionApplication)
+        .filter(
+            AdmissionApplication.tenant_id == str(tenant_id),
+            AdmissionApplication.application_number == application_number.strip(),
+            AdmissionApplication.guardian_phone == clean_phone,
+        )
+        .first()
+    )
+    if not app_row:
+        raise HTTPException(status_code=404, detail="No matching admission application found.")
+
+    allowed_mimes = {"image/jpeg", "image/png", "image/webp", "application/pdf"}
+    allowed_exts = {"jpg", "jpeg", "png", "webp", "pdf"}
+    filename = (file.filename or "evidence").strip()
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    if (file.content_type or "").lower() not in allowed_mimes or ext not in allowed_exts:
+        raise HTTPException(
+            status_code=400,
+            detail="Only JPEG, PNG, WebP images or PDF receipts are permitted.",
+        )
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+    if len(content) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Evidence file must be 5 MB or smaller.")
+
+    try:
+        asset = StorageService.upload_file(
+            db=db,
+            tenant_id=str(tenant_id),
+            category="admissions",
+            file_name=filename,
+            file_bytes=content,
+            is_public=False,
+            uploaded_by_user_id="public_guardian",
+            custom_metadata={
+                "purpose": "admission_payment_evidence",
+                "application_id": str(app_row.id),
+                "application_number": app_row.application_number,
+            },
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    return {
+        "asset_id": str(asset.id),
+        "filename": asset.file_name,
+        "content_type": asset.mime_type,
+        "size_bytes": asset.file_size_bytes,
+        "private": True,
+    }
+
+
+@public_router.post("/admissions/manual-payment", status_code=status.HTTP_201_CREATED)
+def submit_public_admission_manual_payment(
+    payload: PublicManualPaymentPayload,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_public_db),
+):
+    """
+    Guardian submits manual payment evidence (bKash/Nagad/Rocket/Bank/Counter) for admin review.
+    Never marks payment PAID directly; transitions to UNDER_REVIEW and enforces duplicate TxID checks.
+    """
+    client_ip = (
+        request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        or (request.client.host if request.client else "unknown")
+    )
+    if not check_inquiry_rate_limit(client_ip):
+        raise HTTPException(status_code=429, detail="Too many submissions. Please contact the admissions office.")
+    try:
+        clean_phone = normalize_bd_phone(payload.guardian_phone)
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail=str(err))
+
+    hostname = _public_site_origin_hostname(request)
+    tenant_id, cfg, _, _ = _require_resolved_public_site(db, request, None, hostname)
+    tid = str(tenant_id)
+    app_row = (
+        db.query(AdmissionApplication)
+        .filter(
+            AdmissionApplication.tenant_id == tid,
+            AdmissionApplication.application_number == payload.application_number.strip(),
+            AdmissionApplication.guardian_phone == clean_phone,
+        )
+        .with_for_update()
+        .first()
+    )
+    if not app_row:
+        raise HTTPException(status_code=404, detail="No matching admission application found.")
+
+    tx_id = payload.transaction_id.strip()
+    if _find_duplicate_tx_reference(db, tid, tx_id):
+        raise HTTPException(
+            status_code=409,
+            detail="This transaction ID has already been submitted or verified. Contact the school office if this is an error.",
+        )
+
+    verified_evidence_id: Optional[str] = None
+    if payload.evidence_asset_id:
+        try:
+            ev_uuid = uuid.UUID(payload.evidence_asset_id.strip())
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=422, detail="Invalid evidence asset ID.")
+        ev_row = (
+            db.query(UploadedAsset)
+            .filter(
+                UploadedAsset.id == ev_uuid,
+                UploadedAsset.tenant_id == tid,
+                UploadedAsset.is_public == False,
+            )
+            .first()
+        )
+        if not ev_row:
+            raise HTTPException(status_code=404, detail="Referenced payment evidence file was not found.")
+        verified_evidence_id = str(ev_row.id)
+
+    now = datetime.datetime.now(datetime.timezone.utc)
+    submission_id = f"SUB-{secrets.token_hex(4).upper()}"
+    docs = dict(app_row.documents_metadata) if isinstance(app_row.documents_metadata, dict) else {}
+    subs = list(docs.get("payment_submissions") or [])
+    entry = {
+        "submission_id": submission_id,
+        "fee_category": payload.fee_category,
+        "payment_channel": payload.payment_channel.strip(),
+        "payment_method": payload.payment_channel.strip(),
+        "sender_number": payload.sender_number.strip(),
+        "transaction_id": tx_id,
+        "transaction_reference": tx_id,
+        "amount_paid": float(payload.amount_paid),
+        "currency": "BDT",
+        "paid_at": (payload.paid_at or now.isoformat()).strip(),
+        "evidence_asset_id": verified_evidence_id,
+        "notes": (payload.notes or "").strip() or None,
+        "status": "UNDER_REVIEW",
+        "submitted_via": "PUBLIC_WEBSITE",
+        "submitted_at": now.isoformat(),
+    }
+    subs.append(entry)
+    docs["payment_submissions"] = subs
+    app_row.documents_metadata = docs
+    if payload.fee_category == "APPLICATION_FEE":
+        app_row.payment_status = "UNDER_REVIEW"
+    else:
+        app_row.final_fee_payment_status = "UNDER_REVIEW"
+
+    db.add(AuditLog(
+        tenant_id=tid,
+        timestamp=now,
+        actor_id="public_guardian",
+        action_type="admission.manual_payment_submitted",
+        target_entity=app_row.application_number,
+        risk_level="Low",
+        event_payload={
+            "submission_id": submission_id,
+            "fee_category": payload.fee_category,
+            "payment_channel": entry["payment_channel"],
+            "transaction_id": tx_id,
+            "amount_paid": entry["amount_paid"],
+            "has_evidence": bool(verified_evidence_id),
+        },
+    ))
+    db.commit()
+    db.refresh(app_row)
+
+    _set_public_rls_tenant(db, tid)
+    recipients = _resolve_lead_notification_recipients(db, tid, cfg)
+    profile = get_institution_profile(db, tid)
+    school_name = profile.name or (cfg.brand_identity or {}).get("school_name") or "School"
+    for addr in recipients:
+        try:
+            item = enqueue_templated_email(
+                db=db,
+                tenant_id=tid,
+                to_email=addr,
+                template_key="admission_inquiry_admin_alert",
+                context={
+                    "school_name": school_name,
+                    "lead_reference": app_row.application_number,
+                    "student_name": f"{app_row.first_name} {app_row.last_name}".strip(),
+                    "guardian_name": app_row.guardian_name,
+                    "intended_class": app_row.class_name,
+                    "contact_number": clean_phone,
+                    "whatsapp_number": "",
+                    "inquiry_message": (
+                        f"Manual payment submitted ({entry['payment_channel']}, Trx: {tx_id}, "
+                        f"BDT {entry['amount_paid']}). Admin verification required."
+                    ),
+                    "dashboard_url": "/dashboard/admissions",
+                },
+                idempotency_key=f"admission_manual_payment:{submission_id}:{addr}",
+                commit=False,
+            )
+            if item:
+                schedule_background_dispatch(background_tasks, db, item)
+        except Exception as exc:
+            logger.warning("Could not queue manual payment notification: %s", type(exc).__name__)
+    if recipients:
+        db.commit()
+
+    return {
+        "submission_id": submission_id,
+        "application_number": app_row.application_number,
+        "fee_category": payload.fee_category,
+        "payment_status": app_row.payment_status if payload.fee_category == "APPLICATION_FEE" else app_row.final_fee_payment_status,
+        "message": "Manual payment evidence received and queued for office verification. Admission is not confirmed until verified.",
+    }
+
+
+@public_router.post("/admissions/payment-intent")
+def create_public_admission_payment_intent(
+    payload: PublicPaymentIntentPayload,
+    request: Request,
+    db: Session = Depends(get_public_db),
+):
+    """
+    Creates a server-side payment intent for live gateway checkout ONLY when gateway
+    credentials are configured. Returns HTTP 503 truthfully when live gateway is inactive,
+    preserving office and manual payment paths. Never marks payment paid.
+    """
+    if not _is_live_admission_gateway_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "Online payment gateway is not currently active for live checkout. "
+                "Please complete payment at the school office counter or submit manual payment evidence."
+            ),
+        )
+    client_ip = (
+        request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        or (request.client.host if request.client else "unknown")
+    )
+    if not check_inquiry_rate_limit(client_ip):
+        raise HTTPException(status_code=429, detail="Too many requests. Please retry shortly.")
+    try:
+        clean_phone = normalize_bd_phone(payload.guardian_phone)
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail=str(err))
+
+    hostname = _public_site_origin_hostname(request)
+    tenant_id, _, _, _ = _require_resolved_public_site(db, request, None, hostname)
+    tid = str(tenant_id)
+    app_row = (
+        db.query(AdmissionApplication)
+        .filter(
+            AdmissionApplication.tenant_id == tid,
+            AdmissionApplication.application_number == payload.application_number.strip(),
+            AdmissionApplication.guardian_phone == clean_phone,
+        )
+        .with_for_update()
+        .first()
+    )
+    if not app_row:
+        raise HTTPException(status_code=404, detail="No matching admission application found.")
+
+    expected_amount = (
+        Decimal(str(app_row.application_fee or 0))
+        if payload.fee_category == "APPLICATION_FEE"
+        else Decimal(str(app_row.final_admission_fee or 0))
+    )
+    if expected_amount <= Decimal("0.00"):
+        raise HTTPException(status_code=409, detail="No payable fee balance is configured for this category.")
+
+    now = datetime.datetime.now(datetime.timezone.utc)
+    payment_ref = f"ADMPAY-{app_row.academic_year}-{secrets.token_hex(5).upper()}"
+    gw = payload.gateway.lower()
+    docs = dict(app_row.documents_metadata) if isinstance(app_row.documents_metadata, dict) else {}
+    intents = list(docs.get("payment_intents") or [])
+    intents.append({
+        "payment_reference": payment_ref,
+        "gateway": gw,
+        "fee_category": payload.fee_category,
+        "expected_amount": float(expected_amount),
+        "currency": "BDT",
+        "status": "PENDING",
+        "created_at": now.isoformat(),
+    })
+    docs["payment_intents"] = intents
+    app_row.documents_metadata = docs
+    db.commit()
+
+    base_checkout = str(settings.PAYMENT_CHECKOUT_BASE_URL).rstrip("/")
+    return {
+        "payment_reference": payment_ref,
+        "gateway": gw,
+        "fee_category": payload.fee_category,
+        "amount": float(expected_amount),
+        "currency": "BDT",
+        "status": "PENDING",
+        "checkout_url": f"{base_checkout}/{gw}?reference={payment_ref}",
+    }
+
+
+@public_router.post("/admissions/webhook/{gateway}")
+async def handle_public_admission_payment_webhook(
+    gateway: str,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_public_db),
+):
+    """
+    Cryptographically signed, replay-protected webhook for verified live admission payments.
+    Never trusts browser redirects. Validates HMAC-SHA256 signature, event replay ledger,
+    currency (BDT), exact server-side expected amount, and tenant-scoped reference.
+    """
+    secret = (getattr(settings, "PAYMENT_WEBHOOK_SECRET", None) or "").strip()
+    if not secret:
+        raise HTTPException(status_code=503, detail="Admission payment webhook is not configured.")
+
+    raw_body = await request.body()
+    sig_header = (request.headers.get("x-signature") or "").strip().lower()
+    expected_sig = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+    if not sig_header or not hmac.compare_digest(expected_sig, sig_header):
+        logger.warning("admission webhook: invalid signature gateway=%s", gateway)
+        raise HTTPException(status_code=401, detail="Invalid webhook signature.")
+
+    try:
+        data = json.loads(raw_body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise HTTPException(status_code=400, detail="Invalid JSON webhook body.")
+
+    if str(data.get("status") or "").upper() != "SUCCESS":
+        return {"status": "IGNORED", "reason": "Non-success gateway event."}
+
+    gw_key = f"admission:{gateway.strip().lower()}"
+    event_id = str(data.get("event_id") or data.get("transaction_id") or "").strip()
+    payment_ref = str(data.get("payment_reference") or "").strip()
+    app_number = str(data.get("application_number") or "").strip()
+    currency = str(data.get("currency") or "").strip().upper()
+    if not event_id or (not payment_ref and not app_number):
+        raise HTTPException(status_code=400, detail="Missing event_id or payment reference.")
+    if currency != "BDT":
+        raise HTTPException(status_code=409, detail="Payment currency mismatch; expected BDT.")
+
+    # Replay protection check
+    existing_evt = (
+        db.query(BillingWebhookEvent)
+        .filter(
+            BillingWebhookEvent.gateway == gw_key,
+            BillingWebhookEvent.event_id == event_id,
+            BillingWebhookEvent.processed == True,
+        )
+        .first()
+    )
+    if existing_evt:
+        return {"status": "ALREADY_PROCESSED", "event_id": event_id}
+
+    # Locate matching application by stored intent payment_reference (never trust tenant_id from body)
+    matched_app: Optional[AdmissionApplication] = None
+    matched_intent: Optional[Dict[str, Any]] = None
+    candidates = db.query(AdmissionApplication).filter(
+        AdmissionApplication.application_number == app_number
+    ).all() if app_number else db.query(AdmissionApplication).all()
+    for cand in candidates:
+        docs = cand.documents_metadata if isinstance(cand.documents_metadata, dict) else {}
+        for intent in docs.get("payment_intents") or []:
+            if isinstance(intent, dict) and payment_ref and intent.get("payment_reference") == payment_ref:
+                matched_app = cand
+                matched_intent = intent
+                break
+        if matched_app:
+            break
+
+    if not matched_app or not matched_intent:
+        raise HTTPException(status_code=404, detail="Unknown admission payment reference.")
+
+    if matched_intent.get("status") == "PAID":
+        return {"status": "ALREADY_PROCESSED", "event_id": event_id, "payment_reference": payment_ref}
+
+    try:
+        paid_amount = Decimal(str(data.get("amount")))
+        expected_amount = Decimal(str(matched_intent.get("expected_amount")))
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid payment amount format.")
+    if paid_amount != expected_amount:
+        logger.error(
+            "admission webhook amount mismatch ref=%s paid=%s expected=%s",
+            payment_ref,
+            paid_amount,
+            expected_amount,
+        )
+        raise HTTPException(status_code=409, detail="Payment amount mismatch.")
+
+    tid = str(matched_app.tenant_id)
+    fee_category = str(matched_intent.get("fee_category") or "APPLICATION_FEE")
+    tx_ref = str(data.get("transaction_id") or event_id)[:100]
+    now = datetime.datetime.now(datetime.timezone.utc)
+
+    # Ensure no duplicate receipt created for same application + fee_category
+    existing_rcp = (
+        db.query(AdmissionReceipt)
+        .filter(
+            AdmissionReceipt.tenant_id == tid,
+            AdmissionReceipt.application_id == matched_app.id,
+            AdmissionReceipt.fee_category == fee_category,
+        )
+        .first()
+    )
+    if existing_rcp:
+        return {"status": "ALREADY_PROCESSED", "receipt_number": existing_rcp.receipt_number}
+
+    rcp_num = f"RCP-{matched_app.academic_year}-{secrets.token_hex(4).upper()}"
+    profile = get_institution_profile(db, tid)
+    snapshot = {
+        "receipt_type": "FINAL",
+        "receipt_number": rcp_num,
+        "status": "VERIFIED",
+        "application_number": matched_app.application_number,
+        "student_name": f"{matched_app.first_name} {matched_app.last_name}".strip(),
+        "class_name": matched_app.class_name,
+        "academic_year": matched_app.academic_year,
+        "school_name": profile.name or "School",
+        "fee_category": fee_category,
+        "amount_paid": float(paid_amount),
+        "currency": "BDT",
+        "payment_method": gateway.upper(),
+        "transaction_reference": tx_ref,
+        "payment_reference": payment_ref,
+        "verified_via": "SIGNED_WEBHOOK",
+        "issued_at": now.isoformat(),
+        "institution_tenant_id": tid,
+    }
+    rcp = AdmissionReceipt(
+        tenant_id=tid,
+        receipt_number=rcp_num,
+        application_id=matched_app.id,
+        student_id=matched_app.enrolled_student_id,
+        invoice_id=matched_app.invoice_id if fee_category == "APPLICATION_FEE" else matched_app.final_invoice_id,
+        amount_paid=paid_amount,
+        currency="BDT",
+        payment_method=gateway.upper(),
+        transaction_reference=tx_ref,
+        fee_category=fee_category,
+        receipt_payload=snapshot,
+        issued_by_user_id=f"webhook:{gateway.lower()}",
+        issued_at=now,
+    )
+    db.add(rcp)
+
+    # Mark intent PAID
+    docs = dict(matched_app.documents_metadata) if isinstance(matched_app.documents_metadata, dict) else {}
+    updated_intents = []
+    for item in docs.get("payment_intents") or []:
+        if isinstance(item, dict) and item.get("payment_reference") == payment_ref:
+            item = {**item, "status": "PAID", "transaction_id": tx_ref, "verified_at": now.isoformat()}
+        updated_intents.append(item)
+    docs["payment_intents"] = updated_intents
+    matched_app.documents_metadata = docs
+
+    if fee_category == "APPLICATION_FEE":
+        matched_app.payment_status = "PAID"
+        inv_id = matched_app.invoice_id
+    else:
+        matched_app.final_fee_payment_status = "PAID"
+        inv_id = matched_app.final_invoice_id
+        if matched_app.status in ("SELECTED", "UNDER_REVIEW"):
+            matched_app.status = "APPROVED"
+
+    if inv_id:
+        inv = db.query(Invoice).filter(Invoice.id == inv_id, Invoice.tenant_id == tid).first()
+        if inv:
+            inv.status = InvoiceStatus.PAID.value
+            inv.paid_amount = paid_amount
+
+    db.add(BillingWebhookEvent(
+        gateway=gw_key,
+        event_id=event_id,
+        signature_hash=hashlib.sha256(sig_header.encode("utf-8")).hexdigest(),
+        payload={"payment_reference": payment_ref, "amount": float(paid_amount), "currency": "BDT", "status": "SUCCESS"},
+        processed=True,
+        processed_at=now,
+    ))
+    db.add(AuditLog(
+        tenant_id=tid,
+        timestamp=now,
+        actor_id=f"webhook:{gateway.lower()}",
+        action_type="admission.gateway_payment_verified",
+        target_entity=matched_app.application_number,
+        risk_level="Low",
+        event_payload={
+            "payment_reference": payment_ref,
+            "receipt_number": rcp_num,
+            "fee_category": fee_category,
+            "amount_paid": float(paid_amount),
+            "currency": "BDT",
+            "gateway": gateway.lower(),
+        },
+    ))
+    db.commit()
+
+    if matched_app.guardian_email:
+        try:
+            mail = enqueue_templated_email(
+                db=db,
+                tenant_id=tid,
+                to_email=matched_app.guardian_email,
+                template_key="admission_payment_verified",
+                context={
+                    "school_name": profile.name or "School",
+                    "application_number": matched_app.application_number,
+                    "receipt_number": rcp_num,
+                    "amount": f"{paid_amount:.2f}",
+                    "currency": "BDT",
+                    "payment_method": gateway.upper(),
+                    "guardian_name": matched_app.guardian_name,
+                },
+                idempotency_key=f"admission_payment_verified:{rcp.id}",
+                commit=True,
+            )
+            if mail:
+                schedule_background_dispatch(background_tasks, db, mail)
+        except Exception as exc:
+            logger.warning("Could not queue webhook payment receipt email: %s", type(exc).__name__)
+
+    return {
+        "status": "VERIFIED",
+        "event_id": event_id,
+        "payment_reference": payment_ref,
+        "receipt_number": rcp_num,
+        "fee_category": fee_category,
     }
 
 
@@ -1743,12 +2581,32 @@ def track_public_admission_status(
         digits = "".join(ch for ch in (app_row.guardian_phone or "") if ch.isdigit())
         if not digits.endswith(phone_last4):
             raise HTTPException(status_code=404, detail="No matching application or inquiry found.")
+        receipts = (
+            db.query(AdmissionReceipt)
+            .filter(
+                AdmissionReceipt.tenant_id == str(tenant_id),
+                AdmissionReceipt.application_id == app_row.id,
+            )
+            .all()
+        )
+        provisional_num = next(
+            (r.receipt_number for r in receipts if r.fee_category == "PROVISIONAL_APPLICATION"),
+            None,
+        )
+        final_num = next(
+            (r.receipt_number for r in receipts if r.fee_category != "PROVISIONAL_APPLICATION"),
+            None,
+        )
         return {
             "record_type": "APPLICATION",
             "reference_number": app_row.application_number,
             "class_name": app_row.class_name,
             "academic_year": app_row.academic_year,
             "status": app_row.status,
+            "payment_status": app_row.payment_status,
+            "final_fee_payment_status": app_row.final_fee_payment_status,
+            "provisional_receipt_number": provisional_num,
+            "final_receipt_number": final_num,
             "updated_at": app_row.updated_at.isoformat() if app_row.updated_at else None,
         }
 

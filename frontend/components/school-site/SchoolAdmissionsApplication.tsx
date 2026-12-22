@@ -9,6 +9,53 @@ import { buildWhatsAppHref, trackSchoolConversion } from "@/lib/website-api";
 import type { PublicSiteBootstrap } from "@/lib/website-api";
 import { useSchoolSiteContext } from "@/components/school-site/SchoolSiteContext";
 
+type ProvisionalReceipt = {
+  receipt_number: string;
+  fee_category: string;
+  receipt_type: string;
+  status: string;
+  amount_paid: number;
+  currency: string;
+  disclaimer?: string | null;
+  issued_at?: string | null;
+};
+
+type PaymentOptions = {
+  currency: string;
+  application_fee: number;
+  final_admission_fee: number;
+  office_payment: {
+    available: boolean;
+    school_name: string;
+    phone: string;
+    address: string;
+    instructions: string;
+  };
+  online_gateway: {
+    available: boolean;
+    supported_gateways: string[];
+    status_message: string;
+  };
+  manual_payment: {
+    available: boolean;
+    supported_channels: string[];
+    requires_admin_verification: boolean;
+  };
+};
+
+type ApplyResult = {
+  application_number: string;
+  status: string;
+  payment_status?: string;
+  final_fee_payment_status?: string;
+  class_name: string;
+  academic_year: string;
+  is_duplicate?: boolean;
+  provisional_receipt?: ProvisionalReceipt;
+  payment_options?: PaymentOptions;
+  message: string;
+};
+
 type AdmissionSessionOption = {
   id: string;
   session_name: string;
@@ -76,7 +123,17 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [result, setResult] = useState<{ application_number: string; status: string; class_name: string; academic_year: string; message: string } | null>(null);
+  const [result, setResult] = useState<ApplyResult | null>(null);
+  const [manualChannel, setManualChannel] = useState("bKash");
+  const [manualSender, setManualSender] = useState("");
+  const [manualTxId, setManualTxId] = useState("");
+  const [manualAmount, setManualAmount] = useState("");
+  const [manualNotes, setManualNotes] = useState("");
+  const [manualFile, setManualFile] = useState<File | null>(null);
+  const [manualSubmitting, setManualSubmitting] = useState(false);
+  const [manualError, setManualError] = useState("");
+  const [manualSuccess, setManualSuccess] = useState<{ submission_id: string; payment_status: string; message: string } | null>(null);
+  const [copiedRef, setCopiedRef] = useState(false);
 
   const selectedSession = sessions.find((item) => item.id === form.session_id);
   const classes = selectedSession?.classes || [];
@@ -192,23 +249,178 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
     }
   }
 
+  async function submitManualPayment() {
+    if (!result) return;
+    setManualError("");
+    if (manualSender.trim().length < 4 || manualTxId.trim().length < 4 || !manualAmount || Number(manualAmount) <= 0) {
+      setManualError(isBn ? "প্রেরকের নম্বর, ট্রানজেকশন আইডি ও সঠিক পরিমাণ দিন।" : "Enter sender number, transaction ID and a positive payment amount.");
+      return;
+    }
+    setManualSubmitting(true);
+    try {
+      let evidenceAssetId: string | undefined;
+      if (manualFile) {
+        const fd = new FormData();
+        fd.append("application_number", result.application_number);
+        fd.append("guardian_phone", form.guardian_phone);
+        fd.append("file", manualFile);
+        const evRes = await fetch(resolveApiUrl("/api/v1/public/site/admissions/manual-payment/evidence"), {
+          method: "POST",
+          body: fd,
+        });
+        const evData = await evRes.json().catch(() => null);
+        if (!evRes.ok) {
+          throw new Error(typeof evData?.detail === "string" ? evData.detail : "Could not upload payment evidence.");
+        }
+        evidenceAssetId = evData?.asset_id;
+      }
+      const res = await fetch(resolveApiUrl("/api/v1/public/site/admissions/manual-payment"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          application_number: result.application_number,
+          guardian_phone: form.guardian_phone,
+          fee_category: "APPLICATION_FEE",
+          payment_channel: manualChannel,
+          sender_number: manualSender.trim(),
+          transaction_id: manualTxId.trim(),
+          amount_paid: Number(manualAmount),
+          evidence_asset_id: evidenceAssetId,
+          notes: manualNotes.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(typeof data?.detail === "string" ? data.detail : "Manual payment submission failed.");
+      }
+      setManualSuccess(data);
+    } catch (err) {
+      setManualError(err instanceof Error ? err.message : "Manual payment submission failed.");
+    } finally {
+      setManualSubmitting(false);
+    }
+  }
+
   if (result) {
+    const prov = result.provisional_receipt;
+    const opts = result.payment_options;
+    const waHref = helpWhatsapp
+      ? `${helpWhatsapp}${helpWhatsapp.includes("?") ? "&" : "?"}text=${encodeURIComponent(
+          isBn
+            ? `আমার আবেদন নম্বর ${result.application_number}। আবেদন বিষয়ে জানতে চাই।`
+            : `My admission application reference is ${result.application_number}. I would like an update.`
+        )}`
+      : "";
     return (
-      <main className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6">
-        <section className="rounded-3xl border border-emerald-200 bg-white p-6 text-center shadow-sm sm:p-10">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-700"><CheckCircle2 size={34} /></div>
-          <p className="text-sm font-bold uppercase tracking-wider text-emerald-700">{isBn ? "আবেদন সফলভাবে জমা হয়েছে" : "Application submitted successfully"}</p>
-          <h1 className="mt-2 text-2xl font-extrabold text-[#173B67]">{isBn ? "ধন্যবাদ! আপনার আবেদন গ্রহণ করা হয়েছে।" : "Thank you. Your application has been received."}</h1>
-          <div className="my-6 rounded-2xl bg-slate-50 p-5">
-            <p className="text-xs font-semibold text-slate-500">{isBn ? "আপনার আবেদন রেফারেন্স নম্বর" : "Your application reference"}</p>
-            <p className="mt-2 break-all font-mono text-2xl font-extrabold tracking-wide text-[#173B67]">{result.application_number}</p>
-            <p className="mt-2 text-sm text-slate-600">{result.class_name} · {result.academic_year}</p>
+      <main className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 space-y-6">
+        <section className="rounded-3xl border border-emerald-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="text-center">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-700"><CheckCircle2 size={30} /></div>
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">{isBn ? "আবেদন গ্রহণ করা হয়েছে · অস্থায়ী রশিদ" : "Application Received · Provisional Receipt"}</p>
+            <h1 className="mt-2 text-2xl font-extrabold text-[#173B67]">{isBn ? "আপনার ভর্তি আবেদন জমা হয়েছে।" : "Your admission application has been received."}</h1>
           </div>
-          <p className="text-sm leading-7 text-slate-600">{isBn ? "স্কুল কর্তৃপক্ষ আপনার সঙ্গে যোগাযোগ করে প্রয়োজনীয় কাগজপত্র ও ফি যাচাই করবে। যাচাই ও অনুমোদনের আগে ভর্তি চূড়ান্ত নয়।" : result.message}</p>
+
+          <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50/70 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
+                {isBn ? "অস্থায়ী রশিদ — চূড়ান্ত ভর্তি নয়" : "PROVISIONAL — Pending Payment & Office Verification"}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(result.application_number).catch(() => {});
+                    setCopiedRef(true);
+                    setTimeout(() => setCopiedRef(false), 2000);
+                  }}
+                  className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900"
+                >
+                  {copiedRef ? (isBn ? "কপি হয়েছে" : "Copied") : (isBn ? "রেফারেন্স কপি" : "Copy Reference")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900"
+                >
+                  {isBn ? "প্রিন্ট রশিদ" : "Print Receipt"}
+                </button>
+              </div>
+            </div>
+            <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+              <div><p className="text-xs font-semibold text-slate-500">{isBn ? "আবেদন রেফারেন্স" : "Application Reference"}</p><p className="font-mono text-lg font-extrabold text-[#173B67]">{result.application_number}</p></div>
+              {prov?.receipt_number && (
+                <div><p className="text-xs font-semibold text-slate-500">{isBn ? "অস্থায়ী রশিদ নম্বর" : "Provisional Receipt No."}</p><p className="font-mono text-lg font-extrabold text-[#173B67]">{prov.receipt_number}</p></div>
+              )}
+              <div><p className="text-xs font-semibold text-slate-500">{isBn ? "শ্রেণি ও শিক্ষাবর্ষ" : "Class & Academic Year"}</p><p className="font-semibold text-slate-800">{result.class_name} · {result.academic_year}</p></div>
+              <div><p className="text-xs font-semibold text-slate-500">{isBn ? "পেমেন্ট অবস্থা" : "Payment Status"}</p><p className="font-semibold text-amber-900">{manualSuccess?.payment_status || result.payment_status || "PENDING"}</p></div>
+            </div>
+            <p className="mt-4 text-xs leading-5 text-amber-900">
+              {prov?.disclaimer || result.message}
+            </p>
+          </div>
+
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <a href={`https://wa.me/8801705587837?text=${encodeURIComponent(isBn ? `আমার আবেদন নম্বর ${result.application_number}। আবেদন বিষয়ে জানতে চাই।` : `My admission application reference is ${result.application_number}. I would like an update.`)}`} target="_blank" rel="noopener noreferrer" className="rounded-xl bg-[#477C68] px-5 py-3 text-sm font-bold text-white">{isBn ? "WhatsApp-এ যোগাযোগ" : "Contact on WhatsApp"}</a>
-            <button type="button" onClick={() => router.push("/admissions")} className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700">{isBn ? "ভর্তি তথ্য" : "Admissions information"}</button>
+            {waHref && (
+              <a href={waHref} target="_blank" rel="noopener noreferrer" className="rounded-xl bg-[#477C68] px-5 py-2.5 text-sm font-bold text-white">{isBn ? "WhatsApp-এ যোগাযোগ" : "Contact on WhatsApp"}</a>
+            )}
+            <button type="button" onClick={() => router.push(href("/admissions"))} className="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-bold text-slate-700">{isBn ? "ভর্তি তথ্য" : "Admissions information"}</button>
           </div>
+        </section>
+
+        <section className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="text-base font-bold text-[#173B67]">{isBn ? "১. অফিস কাউন্টারে পেমেন্ট" : "1. Office Counter Payment"}</h2>
+            <p className="mt-2 text-sm text-slate-600">{opts?.office_payment.instructions || (isBn ? "স্কুল অফিসে আপনার আবেদন রেফারেন্স দেখিয়ে পেমেন্ট সম্পন্ন করুন।" : "Visit the school admissions office with your application reference.")}</p>
+            {(opts?.office_payment.phone || helpPhone) && (
+              <p className="mt-2 text-xs font-semibold text-slate-700">{isBn ? "ফোন:" : "Office Phone:"} <a className="text-[#477C68] underline" href={`tel:${opts?.office_payment.phone || helpPhone}`}>{opts?.office_payment.phone || helpPhone}</a></p>
+            )}
+            {opts?.office_payment.address && (
+              <p className="mt-1 text-xs text-slate-600">{opts.office_payment.address}</p>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="text-base font-bold text-[#173B67]">{isBn ? "২. অনলাইন পেমেন্ট গেটওয়ে" : "2. Online Payment Gateway"}</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              {opts?.online_gateway.status_message || (isBn ? "অনলাইন পেমেন্ট গেটওয়ে বর্তমানে সক্রিয় নয়।" : "Online payment gateway is not currently active.")}
+            </p>
+            <div className="mt-3 inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+              {opts?.online_gateway.available ? (isBn ? "লাইভ গেটওয়ে সক্রিয়" : "Live Gateway Active") : (isBn ? "গেটওয়ে নিষ্ক্রিয় — অফিস বা ম্যানুয়াল পেমেন্ট ব্যবহার করুন" : "Gateway Inactive — Use Office or Manual Payment")}
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <h2 className="text-lg font-bold text-[#173B67]">{isBn ? "৩. ম্যানুয়াল পেমেন্ট প্রমাণ জমা দিন" : "3. Submit Manual Payment Evidence"}</h2>
+          <p className="mt-1 text-sm text-slate-600">{isBn ? "বিকাশ, নগদ, রকেট বা ব্যাংক পেমেন্ট করার পর ট্রানজেকশন আইডি ও রশিদ জমা দিন। অফিস যাচাইয়ের পর পেমেন্ট নিশ্চিত হবে।" : "Submit your bKash, Nagad, Rocket, or Bank transfer details for verification. Payment is only confirmed after school office review."}</p>
+
+          {manualSuccess ? (
+            <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+              <p className="font-bold">{isBn ? "পেমেন্ট প্রমাণ যাচাইয়ের জন্য জমা হয়েছে।" : "Payment evidence submitted for review."}</p>
+              <p className="mt-1 font-mono text-xs">{manualSuccess.submission_id} · Status: {manualSuccess.payment_status}</p>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-4">
+              {manualError && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{manualError}</div>}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label><span className={labelClass}>{isBn ? "পেমেন্ট চ্যানেল" : "Payment Channel"}</span><select className={fieldClass} value={manualChannel} onChange={(e) => setManualChannel(e.target.value)}>{(opts?.manual_payment.supported_channels || ["bKash", "Nagad", "Rocket", "Bank Transfer", "Office Counter"]).map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
+                <label><span className={labelClass}>{isBn ? "প্রেরকের নম্বর *" : "Sender Number *"}</span><input className={fieldClass} value={manualSender} onChange={(e) => setManualSender(e.target.value)} placeholder="01XXXXXXXXX" /></label>
+                <label><span className={labelClass}>{isBn ? "ট্রানজেকশন আইডি *" : "Transaction ID *"}</span><input className={fieldClass} value={manualTxId} onChange={(e) => setManualTxId(e.target.value)} placeholder="TRX / Ref ID" /></label>
+                <label><span className={labelClass}>{isBn ? "পরিমাণ (BDT) *" : "Amount Paid (BDT) *"}</span><input className={fieldClass} type="number" min="1" step="0.01" value={manualAmount} onChange={(e) => setManualAmount(e.target.value)} placeholder="500" /></label>
+                <label className="sm:col-span-2"><span className={labelClass}>{isBn ? "পেমেন্ট স্ক্রিনশট/রশিদ (ঐচ্ছিক, JPG/PNG/WebP/PDF, সর্বোচ্চ ৫MB)" : "Payment Screenshot / Receipt (Optional, JPG/PNG/WebP/PDF, max 5MB)"}</span><input className={fieldClass} type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" onChange={(e) => setManualFile(e.target.files?.[0] || null)} /></label>
+                <label className="sm:col-span-2"><span className={labelClass}>{isBn ? "মন্তব্য (ঐচ্ছিক)" : "Notes (optional)"}</span><input className={fieldClass} value={manualNotes} onChange={(e) => setManualNotes(e.target.value)} /></label>
+              </div>
+              <button
+                type="button"
+                disabled={manualSubmitting}
+                onClick={submitManualPayment}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#173B67] px-6 py-3 text-sm font-bold text-white disabled:opacity-60"
+              >
+                {manualSubmitting && <Loader2 className="animate-spin" size={16} />}
+                {isBn ? "যাচাইয়ের জন্য জমা দিন" : "Submit for Verification"}
+              </button>
+            </div>
+          )}
         </section>
       </main>
     );
@@ -226,8 +438,8 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
           <h1 className="text-2xl font-bold text-[#173B67]">{isBn ? "অনলাইন আবেদন বর্তমানে বন্ধ" : "Online applications are currently unavailable"}</h1>
           <p className="mt-3 text-sm leading-7 text-slate-600">{isBn ? "ভর্তি বিষয়ে জানতে স্কুল অফিসে যোগাযোগ করুন অথবা দ্রুত অনুসন্ধান জমা দিন।" : "Please contact the admissions office or submit a quick inquiry while the school configures an open admission session."}</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <a href="tel:01971122084" className="rounded-xl bg-[#173B67] px-5 py-3 text-sm font-bold text-white">01971122084</a>
-            <a href="https://wa.me/8801705587837" target="_blank" rel="noopener noreferrer" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700">WhatsApp</a>
+            {helpPhone && <a href={`tel:${helpPhone}`} className="rounded-xl bg-[#173B67] px-5 py-3 text-sm font-bold text-white">{helpPhone}</a>}
+            {helpWhatsapp && <a href={helpWhatsapp} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700">WhatsApp</a>}
           </div>
         </section>
       </main>
