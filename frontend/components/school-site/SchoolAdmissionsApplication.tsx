@@ -74,6 +74,8 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
   const [form, setForm] = useState<ApplicationForm>(emptyForm);
   const [step, setStep] = useState(0);
   const [loadingOptions, setLoadingOptions] = useState(true);
+  const [optionsError, setOptionsError] = useState("");
+  const [retryOptions, setRetryOptions] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<{ application_number: string; status: string; class_name: string; academic_year: string; message: string } | null>(null);
@@ -85,16 +87,21 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
     : ["Student & Class", "Guardian Details", "Address & Education", "Review & Submit"];
 
   useEffect(() => {
+    const controller = new AbortController();
     let cancelled = false;
+    const timeout = window.setTimeout(() => controller.abort(), 12000);
     async function loadOptions() {
+      setLoadingOptions(true);
+      setOptionsError("");
       try {
         const response = await fetch(resolveApiUrl("/api/v1/public/site/admissions/options"), {
           method: "GET",
           cache: "no-store",
           headers: { Accept: "application/json" },
+          signal: controller.signal,
         });
         const data = await response.json().catch(() => null);
-        if (!response.ok) throw new Error(data?.detail || "Admission options are temporarily unavailable.");
+        if (!response.ok) throw new Error(data?.detail || `Admission options could not be loaded (HTTP ${response.status}).`);
         if (cancelled) return;
         const available = Array.isArray(data?.sessions) ? data.sessions as AdmissionSessionOption[] : [];
         setSessions(available);
@@ -107,14 +114,27 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
           }));
         }
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Unable to load admission sessions.");
+        if (!cancelled) {
+          setOptionsError(
+            err instanceof Error && err.name === "AbortError"
+              ? "The admission service is taking longer than expected. Please retry or contact the school."
+              : err instanceof Error
+                ? err.message
+                : "Unable to load admission sessions."
+          );
+        }
       } finally {
+        window.clearTimeout(timeout);
         if (!cancelled) setLoadingOptions(false);
       }
     }
     void loadOptions();
-    return () => { cancelled = true; };
-  }, []);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      window.clearTimeout(timeout);
+    };
+  }, [retryOptions]);
 
   const update = <K extends keyof ApplicationForm>(key: K, value: ApplicationForm[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -219,14 +239,31 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
   }
 
   if (!applicationEnabled || sessions.length === 0) {
+    const title = optionsError
+      ? (isBn ? "ভর্তি ফর্ম লোড করা যাচ্ছে না" : "We couldn't load the admission form")
+      : !applicationEnabled
+        ? (isBn ? "অনলাইন ভর্তি আবেদন সাময়িকভাবে বন্ধ" : "Online applications are temporarily paused")
+        : (isBn ? "এখনো কোনো উন্মুক্ত ভর্তি সেশন নেই" : "No admission session is currently open");
+    const description = optionsError
+      ? (isBn ? "আপনার আবেদন হারিয়ে যায়নি—ফর্মটি এখনো জমা হয়নি। আবার চেষ্টা করুন অথবা স্কুল অফিসের সহায়তা নিন।" : "Your application has not been submitted. Retry the form or contact the admissions office for assistance.")
+      : !applicationEnabled
+        ? (isBn ? "স্কুল কর্তৃপক্ষ অনলাইন আবেদন পুনরায় চালু করলে এই ফর্মে আবেদন করা যাবে। আপাতত ভর্তি অনুসন্ধান জমা দিতে পারেন।" : "The school has temporarily paused online applications. You can still send an admission inquiry.")
+        : (isBn ? "এই মুহূর্তে অনলাইন আবেদনের জন্য কোনো সেশন খোলা নেই। ভর্তি অনুসন্ধান জমা দিন—স্কুল অফিস আপনার সঙ্গে যোগাযোগ করবে।" : "The school has not opened an online admission session yet. Send an inquiry and the admissions office will contact you.");
     return (
       <main className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
-        <section className="rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+        <section className="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-9">
           <ClipboardCheck className="mx-auto mb-4 text-[#477C68]" size={38} />
-          <h1 className="text-2xl font-bold text-[#173B67]">{isBn ? "অনলাইন আবেদন বর্তমানে বন্ধ" : "Online applications are currently unavailable"}</h1>
-          <p className="mt-3 text-sm leading-7 text-slate-600">{isBn ? "ভর্তি বিষয়ে জানতে স্কুল অফিসে যোগাযোগ করুন অথবা দ্রুত অনুসন্ধান জমা দিন।" : "Please contact the admissions office or submit a quick inquiry while the school configures an open admission session."}</p>
+          <h1 className="text-2xl font-bold text-[#173B67]">{title}</h1>
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-slate-600">{description}</p>
+          {optionsError ? <p role="alert" className="mx-auto mt-3 max-w-xl rounded-xl bg-amber-50 px-4 py-3 text-left text-xs leading-6 text-amber-900">{optionsError}</p> : null}
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <a href="tel:01971122084" className="rounded-xl bg-[#173B67] px-5 py-3 text-sm font-bold text-white">01971122084</a>
+            {optionsError ? (
+              <button type="button" onClick={() => setRetryOptions((value) => value + 1)} className="rounded-xl bg-[#173B67] px-5 py-3 text-sm font-bold text-white">
+                {isBn ? "আবার চেষ্টা করুন" : "Retry"}
+              </button>
+            ) : null}
+            <a href="/admissions" className="rounded-xl bg-[#477C68] px-5 py-3 text-sm font-bold text-white">{isBn ? "ভর্তি অনুসন্ধান জমা দিন" : "Send an admission inquiry"}</a>
+            <a href="tel:01971122084" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700">01971122084</a>
             <a href="https://wa.me/8801705587837" target="_blank" rel="noopener noreferrer" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700">WhatsApp</a>
           </div>
         </section>
