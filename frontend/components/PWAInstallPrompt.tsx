@@ -2,18 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Download, Bell, X, Smartphone, CheckCircle2 } from "lucide-react";
-import { subscribeToPushNotifications, registerServiceWorker } from "@/lib/pushNotification";
+import { Download, X, Smartphone } from "lucide-react";
+
+type InstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+};
+
+const SEEN_KEY = "educationos_install_prompt_seen_v2";
 
 export default function PWAInstallPrompt() {
   const pathname = usePathname();
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  const [showInstallBanner, setShowInstallBanner] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
-  const [isStandalone, setIsStandalone] = useState(false);
-  const [pushEnabled, setPushEnabled] = useState(false);
-  const [showIOSGuide, setShowIOSGuide] = useState(false);
-  const [isPlatformHost, setIsPlatformHost] = useState(false);\n  const [bannerAllowed, setBannerAllowed] = useState(false);\n  const BANNER_SEEN_KEY = "educationos_pwa_prompt_seen_v1";
+  const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
+  const [visible, setVisible] = useState(false);
+  const [standalone, setStandalone] = useState(false);
+  const [ios, setIos] = useState(false);
+  const [iosGuide, setIosGuide] = useState(false);
 
   useEffect(() => {
     const host = window.location.hostname.toLowerCase();
@@ -25,178 +29,84 @@ export default function PWAInstallPrompt() {
       "localhost",
       "127.0.0.1",
     ]);
-    const isPlatform = platformHosts.has(host) || host.endsWith(".vercel.app");
+    const isPlatformHost = platformHosts.has(host) || host.endsWith(".vercel.app");
+    if (!isPlatformHost) return;
 
-    if (!isPlatform) {
-      // A custom school domain must never inherit EducationOS PWA identity or cache.
-      // Remove any previously installed EducationOS worker on this origin.
-      if ("serviceWorker" in navigator) {
-        void navigator.serviceWorker.getRegistrations().then((registrations) =>
-          Promise.all(
-            registrations
-              .filter((registration) => {
-                const workerUrl =
-                  registration.active?.scriptURL ||
-                  registration.waiting?.scriptURL ||
-                  registration.installing?.scriptURL;
-                if (!workerUrl) return false;
-                try {
-                  return new URL(workerUrl).origin === window.location.origin &&
-                    new URL(workerUrl).pathname === "/sw.js";
-                } catch {
-                  return false;
-                }
-              })
-              .map((registration) => registration.unregister())
-          )
-        );
-      }
-      if ("caches" in window) {
-        void caches.keys().then((keys) =>
-          Promise.all(
-            keys
-              .filter((key) => key.startsWith("educationos-shell-") || key.startsWith("educationos-static-"))
-              .map((key) => caches.delete(key))
-          )
-        );
-      }
-      return;
+    const isInstalled = window.matchMedia("(display-mode: standalone)").matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+    setStandalone(isInstalled);
+    const isAppleMobile = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    setIos(isAppleMobile);
+
+    let alreadySeen = false;
+    try {
+      alreadySeen = sessionStorage.getItem(SEEN_KEY) === "1";
+    } catch {
+      alreadySeen = true;
     }
 
-    setIsPlatformHost(true);\n    // One prompt per tab session: reloads and route changes must not nag users.\n    let alreadyShown = false;\n    try { alreadyShown = window.sessionStorage.getItem(BANNER_SEEN_KEY) === "1"; } catch { /* storage may be blocked */ }\n    setBannerAllowed(!alreadyShown);
-    // Register EducationOS PWA only on platform-owned hosts.
-    registerServiceWorker();
+    const markSeen = () => {
+      try { sessionStorage.setItem(SEEN_KEY, "1"); } catch { /* storage may be blocked */ }
+    };
 
-    // 2. Check standalone display mode (already installed)
-    const isInStandaloneMode =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (window.navigator as any).standalone === true;
-    setIsStandalone(isInStandaloneMode);
-
-    // 3. Detect iOS Safari
-    const userAgent = window.navigator.userAgent.toLowerCase();
-    const isIosDevice = /iphone|ipad|ipod/.test(userAgent);
-    setIsIOS(isIosDevice);\n    if (isIosDevice && !isInStandaloneMode && !alreadyShown) {\n      setShowInstallBanner(true);\n      try { window.sessionStorage.setItem(BANNER_SEEN_KEY, "1"); } catch { /* best effort */ }\n    }
-
-    // 4. Listen for Chrome/Edge/Android beforeinstallprompt
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e);
-      if (!isInStandaloneMode) {
-        setShowInstallBanner(true);
+    const onBeforeInstall = (event: Event) => {
+      event.preventDefault();
+      setPrompt(event as InstallPromptEvent);
+      if (!isInstalled && !alreadySeen) {
+        markSeen();
+        setVisible(true);
       }
     };
 
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-
-    // Check if notifications already granted
-    if (typeof window !== "undefined" && "Notification" in window) {
-      setPushEnabled(Notification.permission === "granted");
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    if (isAppleMobile && !isInstalled && !alreadySeen) {
+      markSeen();
+      setVisible(true);
     }
 
-    return () => {
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    };
+    return () => window.removeEventListener("beforeinstallprompt", onBeforeInstall);
   }, []);
 
-  const dismissBanner = () => {\n    setShowInstallBanner(false);\n    setShowIOSGuide(false);\n    try { window.sessionStorage.setItem(BANNER_SEEN_KEY, "1"); } catch { /* best effort */ }\n  };\n\n  const handleInstallClick = async () => {
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      const choiceResult = await deferredPrompt.userChoice;
-      if (choiceResult.outcome === "accepted") {
-        setShowInstallBanner(false);
-      }
-      setDeferredPrompt(null);
-    } else if (isIOS) {
-      setShowIOSGuide(true);
+  const dismiss = () => {
+    setVisible(false);
+    setIosGuide(false);
+  };
+
+  const install = async () => {
+    if (prompt) {
+      await prompt.prompt();
+      await prompt.userChoice;
+      setPrompt(null);
+      setVisible(false);
+    } else if (ios) {
+      setIosGuide(true);
     }
   };
 
-  const handleEnableNotifications = async () => {
-    const res = await subscribeToPushNotifications(localStorage.getItem("user_role") || "teacher");
-    if (res.success) {
-      setPushEnabled(true);
-      alert("EducationOS Notifications & Reminders are now active!");
-    } else {
-      alert(res.message);
-    }
-  };
-
-  if (!isPlatformHost) return null;
-  if (pathname?.startsWith("/school") || pathname?.startsWith("/portal")) return null;
-  if (isStandalone && pushEnabled) return null;\n  if (!bannerAllowed && !showInstallBanner) return null;
+  if (standalone || !visible || pathname?.startsWith("/school") || pathname?.startsWith("/portal")) return null;
 
   return (
     <>
-      {/* Top/Floating Install & Reminder Bar */}
-      {(!isStandalone && showInstallBanner && (deferredPrompt || isIOS)) && (
-        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-99999 bg-[#0c0c0e] border border-blue-500/30 text-white p-4 rounded-3xl shadow-2xl space-y-3 animate-in slide-in-from-bottom-5">
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 bg-blue-600 rounded-xl text-white">
-                <Smartphone size={18} />
-              </div>
-              <div>
-                <h4 className="text-xs font-bold">Install EducationOS App</h4>
-                <p className="text-[11px] text-gray-400">Install on device for offline attendance & quick access.</p>
-              </div>
+      <aside className="fixed bottom-4 left-4 right-4 z-[1000] rounded-2xl border border-blue-400/30 bg-slate-950 p-4 text-white shadow-2xl sm:left-auto sm:right-6 sm:w-96" aria-label="EducationOS app installation">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600"><Smartphone size={19}/></span>
+            <div>
+              <p className="text-sm font-bold">Install EducationOS</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">Add the institutional workspace to your device for faster access.</p>
             </div>
-            <button
-              onClick={dismissBanner}
-              className="text-gray-500 hover:text-white p-1"
-            >
-              <X size={15} />
-            </button>
           </div>
-
-          <div className="flex items-center gap-2 pt-1">
-            <button
-              onClick={handleInstallClick}
-              className="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95"
-            >
-              <Download size={14} />
-              <span>Install App</span>
-            </button>
-
-            {!pushEnabled && (
-              <button
-                onClick={handleEnableNotifications}
-                className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold flex items-center gap-1 transition-all"
-                title="Enable Push Reminders"
-              >
-                <Bell size={14} />
-              </button>
-            )}
-          </div>
+          <button type="button" onClick={dismiss} aria-label="Dismiss install prompt" className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"><X size={17}/></button>
         </div>
-      )}
-
-      {/* iOS Safari 'Add to Home Screen' Step Guide */}
-      {showIOSGuide && (
-        <div className="fixed inset-0 z-999999 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="bg-[#0f0f11] border border-white/10 text-white rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
-            <div className="flex justify-between items-center">
-              <h4 className="font-bold text-sm">Install on iPhone / iPad</h4>
-              <button onClick={dismissBanner} className="text-gray-400 hover:text-white">
-                <X size={18} />
-              </button>
-            </div>
-            <p className="text-xs text-gray-400 leading-relaxed">
-              Apple Safari does not allow 1-click prompts. Follow these 2 steps:
-            </p>
-            <div className="text-xs space-y-2 bg-white/5 p-3 rounded-2xl">
-              <div>1. Tap the <strong>Share</strong> button (box with upward arrow) at the bottom of Safari.</div>
-              <div>2. Scroll down and tap <strong>Add to Home Screen</strong>.</div>
-            </div>
-            <button
-              onClick={() => setShowIOSGuide(false)}
-              className="w-full py-2.5 bg-blue-600 text-white text-xs font-bold rounded-xl"
-            >
-              Understood
-            </button>
-          </div>
-        </div>
-      )}
+        <button type="button" onClick={install} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold hover:bg-blue-500"><Download size={15}/>Install app</button>
+      </aside>
+      {iosGuide && <div className="fixed inset-0 z-[1100] flex items-end justify-center bg-black/70 p-4 sm:items-center">
+        <section className="w-full max-w-sm space-y-4 rounded-2xl border border-white/10 bg-slate-900 p-5 text-white">
+          <div className="flex items-center justify-between"><h2 className="font-bold">Install on iPhone or iPad</h2><button type="button" onClick={dismiss} aria-label="Close guide"><X size={18}/></button></div>
+          <p className="text-sm text-slate-300">In Safari, tap Share, then choose “Add to Home Screen”.</p>
+          <button type="button" onClick={dismiss} className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-semibold">Got it</button>
+        </section>
+      </div>}
     </>
   );
 }
