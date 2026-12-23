@@ -242,6 +242,8 @@ class PublicAdmissionApplicationPayload(BaseModel):
     previous_school: Optional[str] = Field(None, max_length=150)
     declaration_accepted: bool = Field(...)
     consent_to_contact: bool = Field(...)
+    medium: Optional[str] = Field(default="Bangla", max_length=20)
+    include_academic_programs: bool = False
     website_hp: Optional[str] = Field(default="", max_length=100)
 
 
@@ -1737,6 +1739,70 @@ class PublicPaymentIntentPayload(BaseModel):
     gateway: str = Field(..., pattern="^(bkash|nagad|sslcommerz|BKASH|NAGAD|SSLCOMMERZ)$")
 
 
+@public_router.get("/admissions/quote")
+def get_public_admission_fee_quote(
+    request: Request,
+    class_name: str = Query(..., min_length=1, max_length=80),
+    medium: str = Query(default="Bangla", max_length=20),
+    channel: str = Query(default="ONLINE", max_length=20),
+    session_id: Optional[str] = Query(None, max_length=36),
+    include_academic_programs: bool = Query(default=False),
+    db: Session = Depends(get_public_db),
+):
+    """
+    Computes a live, Decimal-exact admission fee quote from the tenant's active session
+    configuration (resolved strictly from verified Origin hostname).
+    Any update made by the tenant admin takes effect immediately on the next call.
+    """
+    from app.services.admission_fee_engine import (
+        calculate_admission_fee_quote,
+        extract_fee_matrix_from_session,
+    )
+
+    hostname = _public_site_origin_hostname(request)
+    tenant_id, cfg, _, _ = _require_resolved_public_site(db, request, None, hostname)
+    tid = str(tenant_id)
+
+    sess = None
+    if session_id:
+        try:
+            sess = (
+                db.query(AdmissionSession)
+                .filter(AdmissionSession.id == uuid.UUID(session_id), AdmissionSession.tenant_id == tid)
+                .first()
+            )
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=422, detail="Invalid session_id.")
+    if not sess:
+        sess = (
+            db.query(AdmissionSession)
+            .filter(AdmissionSession.tenant_id == tid, AdmissionSession.status == "OPEN")
+            .order_by(AdmissionSession.created_at.desc())
+            .first()
+        )
+
+    fee_matrix = extract_fee_matrix_from_session(
+        sess.class_fees if sess else None,
+        cfg.admission_sections if isinstance(cfg.admission_sections, dict) else None,
+    )
+    if not fee_matrix:
+        return {
+            "configured": False,
+            "message": "Structured fee schedule has not yet been published by this institution.",
+            "currency": "BDT",
+        }
+
+    quote = calculate_admission_fee_quote(
+        fee_matrix=fee_matrix,
+        academic_year=str((sess.academic_year if sess else None) or fee_matrix.get("academic_year") or "2026-27"),
+        class_name=class_name,
+        medium=medium,
+        channel=channel,
+        include_academic_programs=include_academic_programs,
+    )
+    return {"configured": True, "quote": quote}
+
+
 @public_router.post("/admissions/apply", status_code=status.HTTP_201_CREATED)
 def submit_public_admission_application(
     payload: PublicAdmissionApplicationPayload,
@@ -1859,7 +1925,33 @@ def submit_public_admission_application(
 
     now = datetime.datetime.now(datetime.timezone.utc)
     app_fee = session.application_fee or Decimal("0.00")
-    final_fee = _resolve_expected_admission_fee(session, class_name, "FINAL_ADMISSION_FEE")
+    fee_quote_snapshot = None
+    try:
+        from app.services.admission_fee_engine import (
+            calculate_admission_fee_quote,
+            extract_fee_matrix_from_session,
+        )
+        fee_matrix = extract_fee_matrix_from_session(
+            session.class_fees if isinstance(session.class_fees, dict) else None,
+            admission_cfg,
+        )
+        if fee_matrix:
+            fee_quote_snapshot = calculate_admission_fee_quote(
+                fee_matrix=fee_matrix,
+                academic_year=year,
+                class_name=class_name,
+                medium=payload.medium or "Bangla",
+                channel="ONLINE",
+                include_academic_programs=bool(payload.include_academic_programs),
+            )
+    except Exception as exc:
+        logger.warning("Fee quote snapshot skipped tenant=%s error=%s", tenant_id, type(exc).__name__)
+
+    final_fee = (
+        Decimal(str(fee_quote_snapshot["net_total"]))
+        if fee_quote_snapshot
+        else _resolve_expected_admission_fee(session, class_name, "FINAL_ADMISSION_FEE")
+    )
     application = AdmissionApplication(
         tenant_id=str(tenant_id),
         session_id=session.id,
@@ -1890,8 +1982,10 @@ def submit_public_admission_application(
         final_fee_payment_status="PENDING",
         documents_metadata={
             "submission_channel": "PUBLIC_WEBSITE",
+            "medium": (payload.medium or "Bangla"),
             "document_review": "PENDING",
             "contact_consent": {"accepted": True, "recorded_at": now.isoformat()},
+            "fee_quote_snapshot": fee_quote_snapshot,
             "payment_submissions": [],
             "payment_intents": [],
         },
@@ -1995,6 +2089,7 @@ def submit_public_admission_application(
         "final_fee_payment_status": application.final_fee_payment_status,
         "class_name": application.class_name,
         "academic_year": application.academic_year,
+        "fee_quote": fee_quote_snapshot,
         "provisional_receipt": _serialize_public_receipt(provisional),
         "payment_options": _build_admission_payment_options(db, str(tenant_id), cfg, session, class_name),
         "tracking_path": "/api/v1/public/site/admissions/track",
@@ -3471,6 +3566,161 @@ async def upload_admin_media_asset(
         "is_public": bool(asset.is_public),
         "public_url": f"/api/v1/public/site/media/{asset.id}" if asset.is_public else None,
     }
+
+
+@admin_router.get("/media/usage")
+def get_admin_media_usage(
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    _=Depends(require_permissions([Permission.WEBSITE_READ])),
+):
+    """Returns tenant-scoped storage usage metrics (public vs private assets)."""
+    tid = str(tenant_id)
+    rows = db.query(UploadedAsset).filter(UploadedAsset.tenant_id == tid).all()
+    total_bytes = sum(int(a.file_size_bytes or 0) for a in rows)
+    public_count = sum(1 for a in rows if a.is_public)
+    private_count = len(rows) - public_count
+    by_provider: Dict[str, int] = {}
+    for a in rows:
+        prov = str(a.storage_provider or "local")
+        by_provider[prov] = by_provider.get(prov, 0) + 1
+    return {
+        "tenant_id": tid,
+        "total_files": len(rows),
+        "total_bytes": total_bytes,
+        "public_files": public_count,
+        "private_files": private_count,
+        "by_provider": by_provider,
+    }
+
+
+@admin_router.get("/media/{asset_id}")
+def get_admin_media_asset_detail(
+    asset_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    _=Depends(require_permissions([Permission.WEBSITE_READ])),
+):
+    """Returns asset metadata and a tenant-authorized preview/signed URL."""
+    tid = str(tenant_id)
+    asset = db.query(UploadedAsset).filter(
+        UploadedAsset.id == asset_id,
+        UploadedAsset.tenant_id == tid,
+    ).first()
+    if not asset:
+        raise HTTPException(status_code=404, detail="Media asset not found.")
+    signed_url = StorageService.generate_signed_url(db, tid, asset_id, expires_in_seconds=900)
+    return {
+        "id": str(asset.id),
+        "category": asset.category,
+        "storage_provider": asset.storage_provider,
+        "file_name": asset.file_name,
+        "file_type": asset.file_type,
+        "mime_type": asset.mime_type,
+        "file_size_bytes": asset.file_size_bytes,
+        "sha256_checksum": asset.sha256_checksum,
+        "is_public": bool(asset.is_public),
+        "public_url": f"/api/v1/public/site/media/{asset.id}" if asset.is_public else None,
+        "signed_url": signed_url,
+        "created_at": asset.created_at.isoformat() if asset.created_at else None,
+    }
+
+
+@admin_router.put("/media/{asset_id}/replace")
+async def replace_admin_media_asset(
+    asset_id: uuid.UUID,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    claims: dict = Depends(require_permissions([Permission.WEBSITE_MANAGE])),
+):
+    """
+    Safely replaces an existing tenant-owned media asset:
+    uploads & validates the new object first, updates metadata, then removes the old object.
+    """
+    tid = str(tenant_id)
+    old_asset = db.query(UploadedAsset).filter(
+        UploadedAsset.id == asset_id,
+        UploadedAsset.tenant_id == tid,
+    ).first()
+    if not old_asset:
+        raise HTTPException(status_code=404, detail="Media asset not found.")
+
+    allowed_exts = {"png", "jpg", "jpeg", "webp", "pdf"}
+    fname = file.filename or "asset.bin"
+    ext = fname.rsplit(".", 1)[-1].lower() if "." in fname else ""
+    if ext not in allowed_exts:
+        raise HTTPException(status_code=422, detail="Unsupported media type. Allowed: PNG, JPG, JPEG, WEBP, PDF.")
+
+    raw = await file.read()
+    try:
+        new_asset = StorageService.upload_file(
+            db=db,
+            tenant_id=tid,
+            category=old_asset.category,
+            file_name=fname,
+            file_bytes=raw,
+            is_public=bool(old_asset.is_public),
+            uploaded_by_user_id=str(claims.get("user_id") or claims.get("sub") or "admin"),
+            custom_metadata={"replaced_asset_id": str(old_asset.id)},
+        )
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail=str(err))
+
+    StorageService.delete_file(db, tid, old_asset.id)
+    db.add(AuditLog(
+        tenant_id=tid,
+        timestamp=datetime.datetime.now(datetime.timezone.utc),
+        actor_id=str(claims.get("user_id") or "admin"),
+        action_type="website.media_replaced",
+        target_entity=str(new_asset.id),
+        risk_level="Low",
+        event_payload={"old_asset_id": str(asset_id), "new_asset_id": str(new_asset.id), "file_name": new_asset.file_name},
+    ))
+    db.commit()
+    return {
+        "id": str(new_asset.id),
+        "replaced_asset_id": str(asset_id),
+        "file_name": new_asset.file_name,
+        "mime_type": new_asset.mime_type,
+        "file_size_bytes": new_asset.file_size_bytes,
+        "is_public": bool(new_asset.is_public),
+        "public_url": f"/api/v1/public/site/media/{new_asset.id}" if new_asset.is_public else None,
+    }
+
+
+@admin_router.delete("/media/{asset_id}")
+def delete_admin_media_asset(
+    asset_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    claims: dict = Depends(require_permissions([Permission.WEBSITE_MANAGE])),
+):
+    """Deletes a tenant-owned media asset from storage & metadata ledger with audit trail."""
+    tid = str(tenant_id)
+    deleted = StorageService.delete_file(db, tid, asset_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Media asset not found.")
+    db.add(AuditLog(
+        tenant_id=tid,
+        timestamp=datetime.datetime.now(datetime.timezone.utc),
+        actor_id=str(claims.get("user_id") or "admin"),
+        action_type="website.media_deleted",
+        target_entity=str(asset_id),
+        risk_level="Medium",
+        event_payload={"asset_id": str(asset_id)},
+    ))
+    db.commit()
+    return {"deleted": True, "asset_id": str(asset_id)}
+
+
+@admin_router.post("/media/reconcile-orphans")
+def reconcile_admin_media_orphans(
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    _=Depends(require_roles(["admin", "superadmin"])),
+):
+    return StorageService.reconcile_orphans(db, tenant_id=str(tenant_id))
 
 
 # --- Public Teacher Directory Approval ---

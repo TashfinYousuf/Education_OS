@@ -43,6 +43,22 @@ type PaymentOptions = {
   };
 };
 
+type FeeQuote = {
+  quote_id: string;
+  academic_year: string;
+  class_name: string;
+  medium: string;
+  channel: string;
+  currency: string;
+  line_items: Array<{ key: string; label: string; amount: string; discount_eligible: boolean }>;
+  gross_total: string;
+  discount_type: string;
+  discount_pct: string;
+  discount_amount: string;
+  discounts_stacked: boolean;
+  net_total: string;
+};
+
 type ApplyResult = {
   application_number: string;
   status: string;
@@ -51,6 +67,7 @@ type ApplyResult = {
   class_name: string;
   academic_year: string;
   is_duplicate?: boolean;
+  fee_quote?: FeeQuote | null;
   provisional_receipt?: ProvisionalReceipt;
   payment_options?: PaymentOptions;
   message: string;
@@ -66,6 +83,7 @@ type AdmissionSessionOption = {
 type ApplicationForm = {
   session_id: string;
   class_name: string;
+  medium: "Bangla" | "English";
   student_name: string;
   date_of_birth: string;
   gender: "Male" | "Female" | "Other";
@@ -86,6 +104,7 @@ type ApplicationForm = {
 const emptyForm: ApplicationForm = {
   session_id: "",
   class_name: "",
+  medium: "Bangla",
   student_name: "",
   date_of_birth: "",
   gender: "Male",
@@ -124,6 +143,7 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<ApplyResult | null>(null);
+  const [liveQuote, setLiveQuote] = useState<FeeQuote | null>(null);
   const [manualChannel, setManualChannel] = useState("bKash");
   const [manualSender, setManualSender] = useState("");
   const [manualTxId, setManualTxId] = useState("");
@@ -172,6 +192,34 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
     void loadOptions();
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    if (!form.session_id || !form.class_name) {
+      setLiveQuote(null);
+      return;
+    }
+    let cancelled = false;
+    const qs = new URLSearchParams({
+      session_id: form.session_id,
+      class_name: form.class_name,
+      medium: form.medium,
+      channel: "ONLINE",
+    });
+    fetch(resolveApiUrl(`/api/v1/public/site/admissions/quote?${qs.toString()}`), {
+      method: "GET",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        setLiveQuote(data?.configured && data?.quote ? (data.quote as FeeQuote) : null);
+      })
+      .catch(() => {
+        if (!cancelled) setLiveQuote(null);
+      });
+    return () => { cancelled = true; };
+  }, [form.session_id, form.class_name, form.medium]);
 
   const update = <K extends keyof ApplicationForm>(key: K, value: ApplicationForm[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -472,6 +520,39 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
             <div className="grid gap-4 sm:grid-cols-2">
               <label><span className={labelClass}>{isBn ? "ভর্তি সেশন *" : "Admission session *"}</span><select className={fieldClass} value={form.session_id} onChange={(e) => { const s = sessions.find((item) => item.id === e.target.value); setForm((v) => ({ ...v, session_id: e.target.value, class_name: s?.classes[0] || "" })); }}>{sessions.map((s) => <option key={s.id} value={s.id}>{s.session_name} ({s.academic_year})</option>)}</select></label>
               <label><span className={labelClass}>{isBn ? "ভর্তি ইচ্ছুক শ্রেণি *" : "Applying for class *"}</span><select className={fieldClass} value={form.class_name} onChange={(e) => update("class_name", e.target.value)}>{classes.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
+              <label><span className={labelClass}>{isBn ? "মাধ্যম *" : "Medium *"}</span><select className={fieldClass} value={form.medium} onChange={(e) => update("medium", e.target.value as ApplicationForm["medium"])}><option value="Bangla">{isBn ? "বাংলা মাধ্যম" : "Bangla Medium"}</option><option value="English">{isBn ? "ইংরেজি মাধ্যম" : "English Version"}</option></select></label>
+              {liveQuote && (
+                <div className="sm:col-span-2 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-[#173B67]">{isBn ? "লাইভ আনুমানিক ফি হিসাব" : "Live Fee Quote"} ({liveQuote.medium} · {liveQuote.class_name})</span>
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-900">
+                      {liveQuote.discount_type === "ONLINE_APPLICATION_DISCOUNT"
+                        ? (isBn ? `অনলাইন ছাড় ${liveQuote.discount_pct}%` : `${liveQuote.discount_pct}% Online Discount`)
+                        : `${liveQuote.discount_pct}% Discount`}
+                    </span>
+                  </div>
+                  <div className="mt-2 grid gap-1 text-xs text-slate-700">
+                    {liveQuote.line_items.map((li) => (
+                      <div key={li.key} className="flex justify-between">
+                        <span>{li.label}</span>
+                        <span className="font-mono">৳{li.amount}</span>
+                      </div>
+                    ))}
+                    <div className="flex justify-between border-t border-emerald-200 pt-1.5 font-semibold">
+                      <span>{isBn ? "মোট (ছাড়ের আগে)" : "Gross Total"}</span>
+                      <span className="font-mono">৳{liveQuote.gross_total}</span>
+                    </div>
+                    <div className="flex justify-between text-emerald-800">
+                      <span>{isBn ? "ছাড় (একের বেশি ছাড় যোগ হয় না)" : "Discount (non-stacking)"}</span>
+                      <span className="font-mono">-৳{liveQuote.discount_amount}</span>
+                    </div>
+                    <div className="flex justify-between text-sm font-extrabold text-[#173B67]">
+                      <span>{isBn ? "প্রদেয় নিট ফি" : "Estimated Net Payable"}</span>
+                      <span className="font-mono">৳{liveQuote.net_total} {liveQuote.currency}</span>
+                    </div>
+                  </div>
+                </div>
+              )}
               <label className="sm:col-span-2"><span className={labelClass}>{isBn ? "শিক্ষার্থীর পূর্ণ নাম *" : "Student's full name *"}</span><input className={fieldClass} value={form.student_name} onChange={(e) => update("student_name", e.target.value)} autoComplete="name" maxLength={200} /></label>
               <label><span className={labelClass}>{isBn ? "জন্মতারিখ *" : "Date of birth *"}</span><input className={fieldClass} type="date" value={form.date_of_birth} onChange={(e) => update("date_of_birth", e.target.value)} /></label>
               <label><span className={labelClass}>{isBn ? "লিঙ্গ *" : "Gender *"}</span><select className={fieldClass} value={form.gender} onChange={(e) => update("gender", e.target.value as ApplicationForm["gender"])}><option value="Male">{isBn ? "ছেলে" : "Male"}</option><option value="Female">{isBn ? "মেয়ে" : "Female"}</option><option value="Other">{isBn ? "অন্যান্য" : "Other"}</option></select></label>

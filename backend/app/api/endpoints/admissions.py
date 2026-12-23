@@ -224,7 +224,108 @@ def update_admission_session(
     session.updated_at = datetime.datetime.now(datetime.timezone.utc)
     db.commit()
     db.refresh(session)
+    try:
+        from app.services.website_service import bump_site_cache_version
+        bump_site_cache_version(str(tenant_id))
+    except Exception as exc:
+        logger.warning("Could not bump site cache version after session update: %s", type(exc).__name__)
     return session
+
+
+@router.put("/sessions/{session_id}/fee-config", response_model=AdmissionSessionResponse)
+def update_admission_session_fee_config(
+    session_id: uuid.UUID,
+    payload: dict,
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    claims: dict = Depends(require_roles(["admin", "superadmin"])),
+):
+    """
+    Tenant-admin fee & discount matrix configuration for live public admission quotes.
+    Stores structured fee_matrix inside AdmissionSession.class_fees and immediately invalidates
+    the tenant's public website cache so the next quote reflects the update without redeploying.
+    """
+    tid = str(tenant_id)
+    session = db.query(AdmissionSession).filter(
+        AdmissionSession.id == session_id,
+        AdmissionSession.tenant_id == tid,
+    ).with_for_update().first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Admission session not found.")
+
+    fee_matrix = payload.get("fee_matrix")
+    if not isinstance(fee_matrix, dict) or not isinstance(fee_matrix.get("components"), dict):
+        raise HTTPException(status_code=422, detail="fee_matrix with a 'components' object is required.")
+
+    # Safety: discounts must stay mutually exclusive (online replaces standard, never stacked)
+    discounts = fee_matrix.get("discounts")
+    if isinstance(discounts, dict):
+        discounts["mutually_exclusive"] = True
+
+    existing_cf = dict(session.class_fees) if isinstance(session.class_fees, dict) else {}
+    existing_cf["fee_matrix"] = fee_matrix
+    session.class_fees = existing_cf
+    session.updated_at = datetime.datetime.now(datetime.timezone.utc)
+
+    db.add(AuditLog(
+        tenant_id=tid,
+        timestamp=session.updated_at,
+        actor_id=str(claims.get("user_id") or "admin"),
+        action_type="admission.fee_config_updated",
+        target_entity=str(session.id),
+        risk_level="Medium",
+        event_payload={"session_id": str(session.id), "academic_year": session.academic_year},
+    ))
+    db.commit()
+    db.refresh(session)
+
+    try:
+        from app.services.website_service import bump_site_cache_version
+        bump_site_cache_version(tid)
+    except Exception as exc:
+        logger.warning("Could not bump site cache version after fee config update: %s", type(exc).__name__)
+    return session
+
+
+@router.get("/evidence/{asset_id}")
+def download_private_admission_evidence(
+    asset_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    claims: dict = Depends(require_roles(["admin", "superadmin", "finance_officer", "accountant"])),
+):
+    """
+    Authorized tenant-staff download/preview of private admission payment evidence.
+    Enforces strict tenant_id scoping and logs an audit entry on access.
+    """
+    from fastapi.responses import Response as FastAPIResponse
+    from app.services.storage_service import StorageService
+
+    tid = str(tenant_id)
+    try:
+        file_bytes, asset = StorageService.download_file(db, tid, asset_id)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Evidence asset not found for this tenant.")
+
+    db.add(AuditLog(
+        tenant_id=tid,
+        timestamp=datetime.datetime.now(datetime.timezone.utc),
+        actor_id=str(claims.get("user_id") or "staff"),
+        action_type="admission.evidence_accessed",
+        target_entity=str(asset.id),
+        risk_level="Low",
+        event_payload={"asset_id": str(asset.id), "category": asset.category, "is_public": bool(asset.is_public)},
+    ))
+    db.commit()
+    return FastAPIResponse(
+        content=file_bytes,
+        media_type=asset.mime_type or "application/octet-stream",
+        headers={
+            "Content-Disposition": f'inline; filename="{asset.file_name}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 # ============================================================================

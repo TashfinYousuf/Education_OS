@@ -3176,6 +3176,20 @@
         "title": "Body_login_access_token_api_v1_auth_access_token_post",
         "type": "object"
       },
+      "Body_replace_admin_media_asset_api_v1_website_admin_media__asset_id__replace_put": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_replace_admin_media_asset_api_v1_website_admin_media__asset_id__replace_put",
+        "type": "object"
+      },
       "Body_scan_offline_omr_sheet_api_v1_academy_omr_camera_scan_post": {
         "properties": {
           "file": {
@@ -10040,6 +10054,24 @@
             "title": "Guardian Relationship",
             "type": "string"
           },
+          "include_academic_programs": {
+            "default": false,
+            "title": "Include Academic Programs",
+            "type": "boolean"
+          },
+          "medium": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "Bangla",
+            "title": "Medium"
+          },
           "mother_name": {
             "anyOf": [
               {
@@ -13189,6 +13221,43 @@
           "subscription"
         ],
         "title": "SubscribePayload",
+        "type": "object"
+      },
+      "SuperadminIssueTokenPayload": {
+        "properties": {
+          "email": {
+            "maxLength": 150,
+            "minLength": 5,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "SuperadminIssueTokenPayload",
+        "type": "object"
+      },
+      "SuperadminSetupPasswordPayload": {
+        "properties": {
+          "new_password": {
+            "maxLength": 72,
+            "minLength": 10,
+            "title": "New Password",
+            "type": "string"
+          },
+          "setup_token": {
+            "maxLength": 200,
+            "minLength": 16,
+            "title": "Setup Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "setup_token",
+          "new_password"
+        ],
+        "title": "SuperadminSetupPasswordPayload",
         "type": "object"
       },
       "SupportConfigUpdatePayload": {
@@ -16772,6 +16841,69 @@
         ]
       }
     },
+    "/api/v1/admissions/evidence/{asset_id}": {
+      "get": {
+        "description": "Authorized tenant-staff download/preview of private admission payment evidence.\nEnforces strict tenant_id scoping and logs an audit entry on access.",
+        "operationId": "download_private_admission_evidence_api_v1_admissions_evidence__asset_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Download Private Admission Evidence",
+        "tags": [
+          "Admissions & Enrollment"
+        ]
+      }
+    },
     "/api/v1/admissions/receipts/all": {
       "get": {
         "description": "ADMIN ONLY: Lists all counter & portal receipts issued for this tenant with anti-fraud audit trail.",
@@ -17200,6 +17332,83 @@
           }
         ],
         "summary": "Update Admission Session",
+        "tags": [
+          "Admissions & Enrollment"
+        ]
+      }
+    },
+    "/api/v1/admissions/sessions/{session_id}/fee-config": {
+      "put": {
+        "description": "Tenant-admin fee & discount matrix configuration for live public admission quotes.\nStores structured fee_matrix inside AdmissionSession.class_fees and immediately invalidates\nthe tenant's public website cache so the next quote reflects the update without redeploying.",
+        "operationId": "update_admission_session_fee_config_api_v1_admissions_sessions__session_id__fee_config_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdmissionSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Admission Session Fee Config",
         "tags": [
           "Admissions & Enrollment"
         ]
@@ -30717,6 +30926,46 @@
         ]
       }
     },
+    "/api/v1/platform/auth/setup-password": {
+      "post": {
+        "description": "Consumes a short-lived, single-use superadmin setup token to set an independent password.\nEnforces password strength, replay protection, and immutable high-risk audit logging.",
+        "operationId": "complete_superadmin_password_setup_api_v1_platform_auth_setup_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuperadminSetupPasswordPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Complete Superadmin Password Setup",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
     "/api/v1/platform/owner/admissions": {
       "get": {
         "description": "Per-tenant aggregate admission funnel (zero student/guardian PII).",
@@ -31101,6 +31350,122 @@
           }
         ],
         "summary": "Get Platform Owner Overview",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/owner/superadmins": {
+      "get": {
+        "description": "Audits the exact four intended platform superadmin accounts (never exposes password hashes).",
+        "operationId": "list_platform_superadmins_api_v1_platform_owner_superadmins_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Platform Superadmins",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/owner/superadmins/issue-setup-token": {
+      "post": {
+        "description": "Issues a short-lived (24h), single-use setup token for an intended superadmin account\nso the account holder can set an independent password without sharing credentials.",
+        "operationId": "issue_superadmin_setup_token_endpoint_api_v1_platform_owner_superadmins_issue_setup_token_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuperadminIssueTokenPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Issue Superadmin Setup Token Endpoint",
         "tags": [
           "Platform Owner Control Center"
         ]
@@ -31684,6 +32049,98 @@
           }
         },
         "summary": "Create Public Admission Payment Intent",
+        "tags": [
+          "Public Institutional Website"
+        ]
+      }
+    },
+    "/api/v1/public/site/admissions/quote": {
+      "get": {
+        "description": "Computes a live, Decimal-exact admission fee quote from the tenant's active session\nconfiguration (resolved strictly from verified Origin hostname).\nAny update made by the tenant admin takes effect immediately on the next call.",
+        "operationId": "get_public_admission_fee_quote_api_v1_public_site_admissions_quote_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "class_name",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Class Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "medium",
+            "required": false,
+            "schema": {
+              "default": "Bangla",
+              "maxLength": 20,
+              "title": "Medium",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": "ONLINE",
+              "maxLength": 20,
+              "title": "Channel",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 36,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_academic_programs",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Academic Programs",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Public Admission Fee Quote",
         "tags": [
           "Public Institutional Website"
         ]
@@ -38255,6 +38712,308 @@
           }
         ],
         "summary": "Upload Admin Media Asset",
+        "tags": [
+          "Institutional Website CMS & Lead CRM"
+        ]
+      }
+    },
+    "/api/v1/website/admin/media/reconcile-orphans": {
+      "post": {
+        "operationId": "reconcile_admin_media_orphans_api_v1_website_admin_media_reconcile_orphans_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Reconcile Admin Media Orphans",
+        "tags": [
+          "Institutional Website CMS & Lead CRM"
+        ]
+      }
+    },
+    "/api/v1/website/admin/media/usage": {
+      "get": {
+        "description": "Returns tenant-scoped storage usage metrics (public vs private assets).",
+        "operationId": "get_admin_media_usage_api_v1_website_admin_media_usage_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Admin Media Usage",
+        "tags": [
+          "Institutional Website CMS & Lead CRM"
+        ]
+      }
+    },
+    "/api/v1/website/admin/media/{asset_id}": {
+      "delete": {
+        "description": "Deletes a tenant-owned media asset from storage & metadata ledger with audit trail.",
+        "operationId": "delete_admin_media_asset_api_v1_website_admin_media__asset_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Admin Media Asset",
+        "tags": [
+          "Institutional Website CMS & Lead CRM"
+        ]
+      },
+      "get": {
+        "description": "Returns asset metadata and a tenant-authorized preview/signed URL.",
+        "operationId": "get_admin_media_asset_detail_api_v1_website_admin_media__asset_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Admin Media Asset Detail",
+        "tags": [
+          "Institutional Website CMS & Lead CRM"
+        ]
+      }
+    },
+    "/api/v1/website/admin/media/{asset_id}/replace": {
+      "put": {
+        "description": "Safely replaces an existing tenant-owned media asset:\nuploads & validates the new object first, updates metadata, then removes the old object.",
+        "operationId": "replace_admin_media_asset_api_v1_website_admin_media__asset_id__replace_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_replace_admin_media_asset_api_v1_website_admin_media__asset_id__replace_put"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Replace Admin Media Asset",
         "tags": [
           "Institutional Website CMS & Lead CRM"
         ]
