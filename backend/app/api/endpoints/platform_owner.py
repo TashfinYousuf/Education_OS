@@ -752,3 +752,166 @@ def run_tenant_operational_action(
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="tenant-{tid[:8]}-summary.csv"'},
     )
+
+
+# ==============================================================================
+# 3. FOUR PLATFORM SUPERADMIN REGISTRY & SINGLE-USE PASSWORD SETUP
+# ==============================================================================
+
+class SuperadminSetupPasswordPayload(BaseModel):
+    setup_token: str = Field(..., min_length=16, max_length=200)
+    new_password: str = Field(..., min_length=10, max_length=72)
+
+
+class SuperadminIssueTokenPayload(BaseModel):
+    email: str = Field(..., min_length=5, max_length=150)
+
+
+@router.get("/owner/superadmins")
+def list_platform_superadmins(
+    db: Session = Depends(get_global_db),
+    claims: dict = Depends(require_roles(["superadmin"])),
+):
+    """Audits the exact four intended platform superadmin accounts (never exposes password hashes)."""
+    from app.cli.provision_superadmins import reconcile_four_superadmins
+    report = reconcile_four_superadmins(db, create_missing=False, issue_tokens_for_new=False)
+    return {
+        "intended_count": report["intended_count"],
+        "current_superadmin_count": report["current_superadmin_count"],
+        "accounts": report["accounts"],
+        "unexpected_extra_superadmins": report["unexpected_extra_superadmins"],
+    }
+
+
+@router.post("/owner/superadmins/issue-setup-token")
+def issue_superadmin_setup_token_endpoint(
+    payload: SuperadminIssueTokenPayload,
+    db: Session = Depends(get_global_db),
+    claims: dict = Depends(require_roles(["superadmin"])),
+):
+    """
+    Issues a short-lived (24h), single-use setup token for an intended superadmin account
+    so the account holder can set an independent password without sharing credentials.
+    """
+    from app.cli.provision_superadmins import INTENDED_SUPERADMIN_EMAILS, issue_setup_token
+    from app.models.tenant import User
+
+    email = payload.email.strip().lower()
+    if email not in {e.lower() for e in INTENDED_SUPERADMIN_EMAILS}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Email is not in the approved four-superadmin registry.",
+        )
+    user = db.query(User).filter(func.lower(User.email) == email, func.lower(User.role) == "superadmin").first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Superadmin account not found. Provision via CLI first.")
+
+    actor_id = str(claims.get("user_id") or claims.get("sub") or "superadmin")
+    result = issue_setup_token(db, user=user, actor_id=actor_id)
+    db.commit()
+    return result
+
+
+@router.post("/auth/setup-password")
+def complete_superadmin_password_setup(
+    payload: SuperadminSetupPasswordPayload,
+    request: Request,
+    db: Session = Depends(get_global_db),
+):
+    """
+    Consumes a short-lived, single-use superadmin setup token to set an independent password.
+    Enforces password strength, replay protection, and immutable high-risk audit logging.
+    """
+    from app.cli.bootstrap_platform_owner import validate_password_strength
+    from app.cli.provision_superadmins import hash_setup_token
+    from app.core.security import get_password_hash
+    from app.models.tenant import User
+
+    client_ip = (
+        request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        or (request.client.host if request.client else "unknown")
+    )
+    if not check_inquiry_rate_limit(client_ip):
+        raise HTTPException(status_code=429, detail="Too many setup attempts. Please wait and retry.")
+
+    try:
+        validate_password_strength(payload.new_password)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    tok_hash = hash_setup_token(payload.setup_token)
+    now = datetime.datetime.now(datetime.timezone.utc)
+
+    issued_logs = (
+        db.query(AuditLog)
+        .filter(AuditLog.action_type == "platform.superadmin.setup_token_issued")
+        .all()
+    )
+    matched = None
+    for row in issued_logs:
+        p = row.event_payload if isinstance(row.event_payload, dict) else {}
+        if p.get("token_hash") == tok_hash:
+            matched = row
+            break
+
+    if not matched:
+        raise HTTPException(status_code=400, detail="Invalid or unknown setup token.")
+
+    # Replay check via explicit consumed audit log
+    consumed_logs = (
+        db.query(AuditLog)
+        .filter(AuditLog.action_type == "platform.superadmin.setup_token_consumed")
+        .all()
+    )
+    if any(
+        isinstance(r.event_payload, dict) and r.event_payload.get("token_hash") == tok_hash
+        for r in consumed_logs
+    ):
+        raise HTTPException(status_code=400, detail="Setup token has already been used.")
+
+    mp = matched.event_payload if isinstance(matched.event_payload, dict) else {}
+    exp_raw = mp.get("expires_at")
+    if exp_raw:
+        try:
+            exp_dt = datetime.datetime.fromisoformat(str(exp_raw).replace("Z", "+00:00"))
+            if exp_dt.tzinfo is None:
+                exp_dt = exp_dt.replace(tzinfo=datetime.timezone.utc)
+            if now > exp_dt:
+                raise HTTPException(status_code=400, detail="Setup token has expired.")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid token expiry metadata.")
+
+    user_id_str = str(mp.get("user_id") or "")
+    try:
+        user_uuid = uuid.UUID(user_id_str)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=400, detail="Malformed setup token user reference.")
+
+    user = db.query(User).filter(User.id == user_uuid, func.lower(User.role) == "superadmin").first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Target superadmin account not found.")
+
+    user.password_hash = get_password_hash(payload.new_password)
+    user.is_active = True
+
+    db.add(AuditLog(
+        tenant_id=PLATFORM_OWNER_DEFAULT_TENANT_ID,
+        timestamp=now,
+        actor_id=str(user.id),
+        action_type="platform.superadmin.setup_token_consumed",
+        target_entity=f"user:{user.id}",
+        risk_level="High",
+        event_payload={
+            "user_id": str(user.id),
+            "email": user.email,
+            "token_hash": tok_hash,
+            "consumed_at": now.isoformat(),
+        },
+    ))
+    db.commit()
+    return {
+        "status": "password_configured",
+        "email": user.email,
+        "message": "Password configured independently. Proceed to /platform/login to sign in.",
+    }
+
