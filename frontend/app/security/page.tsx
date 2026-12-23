@@ -79,7 +79,7 @@ export default function SecurityPage() {
         <div className="p-8 sm:p-12 rounded-3xl bg-slate-900/40 border border-slate-800 space-y-4">
           <h2 className="text-2xl font-bold text-white">Security Vulnerability Disclosure</h2>
           <p className="text-sm text-slate-400 leading-relaxed max-w-3xl">
-            EducationOS welcomes independent security research. If you discover a potential vulnerability, please report it directly to our security engineering team at <span className="text-indigo-400 font-mono">security@schoolos.app</span>. We respond to all verified security reports within 24 hours.
+            EducationOS welcomes independent security research. If you discover a potential vulnerability, please report it directly to our security engineering team at <span className="text-indigo-400 font-mono">security@educationosbd.com</span> (or <span className="text-indigo-400 font-mono">admin@educationosbd.com</span>).
           </p>
         </div>
       </main>

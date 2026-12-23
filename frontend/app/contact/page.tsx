@@ -1,13 +1,28 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Mail, Phone, MapPin, Send, CheckCircle2, School } from "lucide-react";
 import PublicNavbar from "@/components/public/PublicNavbar";
 import PublicFooter from "@/components/public/PublicFooter";
+import { resolveApiUrl } from "@/lib/api-client";
 
 export default function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [ticketId, setTicketId] = useState<string | null>(null);
+  const [supportProfile, setSupportProfile] = useState<{
+    support_email: string;
+    support_phone: string;
+    office_address: string | null;
+    support_hours: string;
+  }>({
+    support_email: "admin@educationosbd.com",
+    support_phone: "+8801705587837",
+    office_address: null,
+    support_hours: "Saturday - Thursday, 9:00 AM - 6:00 PM (Asia/Dhaka)",
+  });
   const [formData, setFormData] = useState({
     name: "",
     institutionName: "",
@@ -18,10 +33,51 @@ export default function ContactPage() {
     message: ""
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    let cancelled = false;
+    fetch(resolveApiUrl("/api/v1/platform/public/support-profile"), { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setSupportProfile({
+          support_email: data.support_email || "admin@educationosbd.com",
+          support_phone: data.support_phone || "+8801705587837",
+          office_address: data.office_address || null,
+          support_hours: data.support_hours || "Saturday - Thursday, 9:00 AM - 6:00 PM (Asia/Dhaka)",
+        });
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // In Stage 12.5, this captures the lead safely in client state
-    setSubmitted(true);
+    setSubmitError("");
+    setSubmitting(true);
+    try {
+      const res = await fetch(resolveApiUrl("/api/v1/platform/public/feedback"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          category: "SUPPORT",
+          severity: "LOW",
+          subject: `Inquiry from ${formData.institutionName || formData.name}`,
+          message: `Role: ${formData.role} | Type: ${formData.institutionType} | Phone: ${formData.phone}\n\n${formData.message}`,
+          reporter_name: formData.name,
+          reporter_contact: formData.email || formData.phone,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(typeof data?.detail === "string" ? data.detail : "Unable to submit inquiry. Please email us directly.");
+      }
+      setTicketId(data?.ticket_id || null);
+      setSubmitted(true);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : "Unable to submit inquiry.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -59,8 +115,10 @@ export default function ContactPage() {
                   <Phone size={18} />
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400 font-medium">Direct Telephone</div>
-                  <div className="font-semibold text-white">+8801705-587837</div>
+                  <div className="text-xs text-slate-400 font-medium">Direct Telephone / WhatsApp</div>
+                  <a href={`tel:${supportProfile.support_phone}`} className="font-semibold text-white hover:text-indigo-300">
+                    {supportProfile.support_phone}
+                  </a>
                 </div>
               </div>
 
@@ -70,19 +128,24 @@ export default function ContactPage() {
                 </div>
                 <div>
                   <div className="text-xs text-slate-400 font-medium">Official Email</div>
-                  <div className="font-semibold text-white">contact@schoolos.app</div>
+                  <a href={`mailto:${supportProfile.support_email}`} className="font-semibold text-white hover:text-indigo-300">
+                    {supportProfile.support_email}
+                  </a>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
-                  <MapPin size={18} />
+              {supportProfile.office_address && (
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
+                    <MapPin size={18} />
+                  </div>
+                  <div>
+                    <div className="text-xs text-slate-400 font-medium">Office Address</div>
+                    <div className="font-semibold text-white">{supportProfile.office_address}</div>
+                  </div>
                 </div>
-                <div>
-                  <div className="text-xs text-slate-400 font-medium">Headquarters</div>
-                  <div className="font-semibold text-white">Dhaka & Cumilla, Bangladesh</div>
-                </div>
-              </div>
+              )}
+              <p className="text-xs text-slate-400 pt-2">{supportProfile.support_hours}</p>
             </div>
           </div>
 
@@ -94,8 +157,11 @@ export default function ContactPage() {
                   <CheckCircle2 size={32} />
                 </div>
                 <h3 className="text-2xl font-bold text-white">Inquiry Received</h3>
+                {ticketId && (
+                  <p className="font-mono text-xs text-emerald-300">Reference: {ticketId}</p>
+                )}
                 <p className="text-sm text-slate-400 max-w-md mx-auto leading-relaxed">
-                  Thank you, <span className="text-white font-semibold">{formData.name}</span>. An EducationOS campus specialist will contact you at <span className="text-white font-semibold">{formData.email}</span> within 1 business day to arrange your personalized walkthrough.
+                  Thank you, <span className="text-white font-semibold">{formData.name}</span>. Your inquiry has been logged for our team to follow up at <span className="text-white font-semibold">{formData.email}</span>.
                 </p>
                 <button
                   type="button"
@@ -107,6 +173,11 @@ export default function ContactPage() {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-6">
+                {submitError && (
+                  <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+                    {submitError}
+                  </div>
+                )}
                 <div className="grid sm:grid-cols-2 gap-6">
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">
@@ -217,9 +288,10 @@ export default function ContactPage() {
 
                 <button
                   type="submit"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-500 shadow-lg shadow-indigo-600/30 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                  disabled={submitting}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed shadow-lg shadow-indigo-600/30 transition-all hover:scale-[1.02] active:scale-[0.98]"
                 >
-                  <span>Submit Institutional Inquiry</span>
+                  <span>{submitting ? "Submitting..." : "Submit Institutional Inquiry"}</span>
                   <Send size={16} />
                 </button>
               </form>

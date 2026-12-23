@@ -31,6 +31,7 @@ import {
 } from "@/lib/website-api";
 import { SchoolMotionProvider } from "@/components/school-site/MotionPrimitives";
 import { SchoolSiteProvider } from "@/components/school-site/SchoolSiteContext";
+import ThemeToggle from "@/components/ThemeToggle";
 
 interface SchoolSiteShellProps {
   site: PublicSiteBootstrap;
@@ -286,6 +287,7 @@ export default function SchoolSiteShell({
                 >
                   <span>{isBn ? "অভিভাবক পোর্টাল" : "Parent Portal"}</span>
                 </Link>
+                <ThemeToggle />
                 <button
                   type="button"
                   onClick={toggleLanguage}

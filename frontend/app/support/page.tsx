@@ -1,12 +1,28 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { LifeBuoy, BookOpen, MessageSquare, AlertCircle, Phone, Mail, ArrowRight } from "lucide-react";
 import PublicNavbar from "@/components/public/PublicNavbar";
 import PublicFooter from "@/components/public/PublicFooter";
+import { resolveApiUrl } from "@/lib/api-client";
 
 export default function SupportPage() {
+  const [supportEmail, setSupportEmail] = useState("admin@educationosbd.com");
+  const [supportPhone, setSupportPhone] = useState("+8801705587837");
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(resolveApiUrl("/api/v1/platform/public/support-profile"), { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        if (data.support_email) setSupportEmail(data.support_email);
+        if (data.support_phone) setSupportPhone(data.support_phone);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
   return (
     <div className="min-h-screen bg-slate-950 text-white font-sans">
       <PublicNavbar />
@@ -57,23 +73,26 @@ export default function SupportPage() {
             </p>
             <div className="pt-2">
               <a
-                href="mailto:support@schoolos.app"
+                href={`mailto:${supportEmail}`}
                 className="text-indigo-400 hover:text-indigo-300 text-sm font-semibold inline-flex items-center gap-1 font-mono"
               >
-                <span>support@schoolos.app</span>
+                <span>{supportEmail}</span>
                 <ArrowRight size={14} />
               </a>
             </div>
           </div>
         </div>
 
-        {/* Support Ticket Roadmap Notice (Stage 12.8 Compliance) */}
+        {/* Direct Support & Feedback Intake Notice */}
         <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800/80 flex items-start gap-4">
           <AlertCircle size={20} className="text-indigo-400 shrink-0 mt-0.5" />
           <div className="text-xs sm:text-sm text-slate-300 leading-relaxed space-y-1">
-            <div className="font-bold text-white">Support Ticket Tracking Portal Status:</div>
+            <div className="font-bold text-white">Direct Support &amp; Feedback Intake:</div>
             <p>
-              In strict accordance with the Stage 12.5 specifications, in-app automated support ticket submission will activate upon the release of the Stage 12.8 Customer Operations suite. For urgent institutional requests today, please reach our team via <span className="text-indigo-400 font-mono">support@schoolos.app</span> or call <span className="text-indigo-400 font-mono">+880 1700-000000</span>.
+              For institutional requests, billing questions, or technical reports, email{" "}
+              <a href={`mailto:${supportEmail}`} className="text-indigo-400 font-mono underline">{supportEmail}</a>, call{" "}
+              <a href={`tel:${supportPhone}`} className="text-indigo-400 font-mono underline">{supportPhone}</a>, or submit a tracked inquiry on our{" "}
+              <Link href="/contact" className="text-indigo-400 underline">contact page</Link>.
             </p>
           </div>
         </div>
