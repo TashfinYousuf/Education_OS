@@ -1,5 +1,8 @@
 name: Keep Supabase Alive
 
+permissions:
+  contents: read
+
 on:
   schedule:
     # Proti 3 din por por rat 12-tay auto run hobe

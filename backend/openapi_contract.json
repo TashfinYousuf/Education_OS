@@ -1816,6 +1816,72 @@
         "title": "AdmissionManualPaymentSubmitPayload",
         "type": "object"
       },
+      "AdmissionPaymentRefundFlagPayload": {
+        "properties": {
+          "fee_category": {
+            "default": "APPLICATION_FEE",
+            "pattern": "^(APPLICATION_FEE|FINAL_ADMISSION_FEE|FINAL_ADMISSION)$",
+            "title": "Fee Category",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          },
+          "receipt_number": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt Number"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "AdmissionPaymentRefundFlagPayload",
+        "type": "object"
+      },
+      "AdmissionPaymentRejectPayload": {
+        "properties": {
+          "fee_category": {
+            "default": "APPLICATION_FEE",
+            "pattern": "^(APPLICATION_FEE|FINAL_ADMISSION_FEE)$",
+            "title": "Fee Category",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          },
+          "submission_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submission Id"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "AdmissionPaymentRejectPayload",
+        "type": "object"
+      },
       "AdmissionPaymentVerifyPayload": {
         "properties": {
           "fee_category": {
@@ -2472,15 +2538,117 @@
         "title": "AdmissionSessionUpdate",
         "type": "object"
       },
+      "AdmissionsSummary": {
+        "properties": {
+          "approved": {
+            "default": 0,
+            "title": "Approved",
+            "type": "integer"
+          },
+          "enrolled": {
+            "default": 0,
+            "title": "Enrolled",
+            "type": "integer"
+          },
+          "payment_under_review": {
+            "default": 0,
+            "title": "Payment Under Review",
+            "type": "integer"
+          },
+          "pending_review": {
+            "default": 0,
+            "title": "Pending Review",
+            "type": "integer"
+          },
+          "total_applications": {
+            "default": 0,
+            "title": "Total Applications",
+            "type": "integer"
+          }
+        },
+        "title": "AdmissionsSummary",
+        "type": "object"
+      },
+      "AnalyticsMetadata": {
+        "properties": {
+          "aggregation_logic": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Aggregation Logic",
+            "type": "object"
+          },
+          "authorization_policy": {
+            "default": "",
+            "title": "Authorization Policy",
+            "type": "string"
+          },
+          "degraded": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Degraded",
+            "type": "array"
+          },
+          "source_tables": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Tables",
+            "type": "array"
+          },
+          "tenant_id": {
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "time_range": {
+            "additionalProperties": true,
+            "title": "Time Range",
+            "type": "object"
+          },
+          "timezone": {
+            "default": "Asia/Dhaka",
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id"
+        ],
+        "title": "AnalyticsMetadata",
+        "type": "object"
+      },
       "AnalyticsOverview": {
         "properties": {
           "action_required": {
             "title": "Action Required",
             "type": "string"
           },
+          "admissions_summary": {
+            "$ref": "#/components/schemas/AdmissionsSummary"
+          },
+          "attendance_breakdown": {
+            "$ref": "#/components/schemas/AttendanceBreakdown"
+          },
           "attendance_rate": {
             "title": "Attendance Rate",
             "type": "number"
+          },
+          "empty_state": {
+            "default": false,
+            "title": "Empty State",
+            "type": "boolean"
+          },
+          "finance_summary": {
+            "$ref": "#/components/schemas/FinanceSummary"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/AnalyticsMetadata"
+          },
+          "predictive_enabled": {
+            "default": false,
+            "title": "Predictive Enabled",
+            "type": "boolean"
           },
           "predictive_insight": {
             "title": "Predictive Insight",
@@ -2500,7 +2668,8 @@
           "total_teachers",
           "attendance_rate",
           "predictive_insight",
-          "action_required"
+          "action_required",
+          "metadata"
         ],
         "title": "AnalyticsOverview",
         "type": "object"
@@ -2595,6 +2764,47 @@
           "status"
         ],
         "title": "ApprovalTaskUpdate",
+        "type": "object"
+      },
+      "AttendanceBreakdown": {
+        "properties": {
+          "absent_count": {
+            "default": 0,
+            "title": "Absent Count",
+            "type": "integer"
+          },
+          "empty_state": {
+            "default": true,
+            "title": "Empty State",
+            "type": "boolean"
+          },
+          "excused_count": {
+            "default": 0,
+            "title": "Excused Count",
+            "type": "integer"
+          },
+          "late_count": {
+            "default": 0,
+            "title": "Late Count",
+            "type": "integer"
+          },
+          "present_count": {
+            "default": 0,
+            "title": "Present Count",
+            "type": "integer"
+          },
+          "rate_percent": {
+            "default": 0.0,
+            "title": "Rate Percent",
+            "type": "number"
+          },
+          "total_events": {
+            "default": 0,
+            "title": "Total Events",
+            "type": "integer"
+          }
+        },
+        "title": "AttendanceBreakdown",
         "type": "object"
       },
       "AttendanceCorrectionRequestPayload": {
@@ -2966,6 +3176,20 @@
         "title": "Body_login_access_token_api_v1_auth_access_token_post",
         "type": "object"
       },
+      "Body_replace_admin_media_asset_api_v1_website_admin_media__asset_id__replace_put": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_replace_admin_media_asset_api_v1_website_admin_media__asset_id__replace_put",
+        "type": "object"
+      },
       "Body_scan_offline_omr_sheet_api_v1_academy_omr_camera_scan_post": {
         "properties": {
           "file": {
@@ -3092,6 +3316,34 @@
           "subject"
         ],
         "title": "Body_upload_curriculum_document_api_v1_ai_curriculum_upload_post",
+        "type": "object"
+      },
+      "Body_upload_public_admission_payment_evidence_api_v1_public_site_admissions_manual_payment_evidence_post": {
+        "properties": {
+          "application_number": {
+            "maxLength": 64,
+            "minLength": 4,
+            "title": "Application Number",
+            "type": "string"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "guardian_phone": {
+            "maxLength": 32,
+            "minLength": 7,
+            "title": "Guardian Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "application_number",
+          "guardian_phone",
+          "file"
+        ],
+        "title": "Body_upload_public_admission_payment_evidence_api_v1_public_site_admissions_manual_payment_evidence_post",
         "type": "object"
       },
       "BranchCreatePayload": {
@@ -5207,6 +5459,80 @@
         "title": "FeeStructureUpsertPayload",
         "type": "object"
       },
+      "FeedbackTriagePayload": {
+        "properties": {
+          "privacy_classification": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Classification"
+          },
+          "resolution_notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Notes"
+          },
+          "status": {
+            "maxLength": 32,
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "FeedbackTriagePayload",
+        "type": "object"
+      },
+      "FinanceSummary": {
+        "properties": {
+          "currency": {
+            "default": "BDT",
+            "title": "Currency",
+            "type": "string"
+          },
+          "empty_state": {
+            "default": true,
+            "title": "Empty State",
+            "type": "boolean"
+          },
+          "invoice_count": {
+            "default": 0,
+            "title": "Invoice Count",
+            "type": "integer"
+          },
+          "outstanding_balance": {
+            "default": 0.0,
+            "title": "Outstanding Balance",
+            "type": "number"
+          },
+          "total_billed": {
+            "default": 0.0,
+            "title": "Total Billed",
+            "type": "number"
+          },
+          "total_collected": {
+            "default": 0.0,
+            "title": "Total Collected",
+            "type": "number"
+          }
+        },
+        "title": "FinanceSummary",
+        "type": "object"
+      },
       "FlashcardCreatePayload": {
         "properties": {
           "back": {
@@ -6548,6 +6874,53 @@
           "ai_recommendation"
         ],
         "title": "IPEMISResponse",
+        "type": "object"
+      },
+      "ImportantAlertTriggerPayload": {
+        "properties": {
+          "detail": {
+            "maxLength": 4000,
+            "minLength": 5,
+            "title": "Detail",
+            "type": "string"
+          },
+          "event_type": {
+            "maxLength": 80,
+            "minLength": 3,
+            "title": "Event Type",
+            "type": "string"
+          },
+          "severity": {
+            "default": "IMPORTANT",
+            "maxLength": 20,
+            "title": "Severity",
+            "type": "string"
+          },
+          "tenant_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant Id"
+          },
+          "title": {
+            "maxLength": 180,
+            "minLength": 3,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_type",
+          "title",
+          "detail"
+        ],
+        "title": "ImportantAlertTriggerPayload",
         "type": "object"
       },
       "InquiryPayload": {
@@ -8731,6 +9104,91 @@
         "title": "PaymentReversalPayload",
         "type": "object"
       },
+      "PlatformAnalyticsOverview": {
+        "properties": {
+          "active_subscriptions": {
+            "title": "Active Subscriptions",
+            "type": "integer"
+          },
+          "active_tenants": {
+            "title": "Active Tenants",
+            "type": "integer"
+          },
+          "admission_funnel": {
+            "$ref": "#/components/schemas/AdmissionsSummary"
+          },
+          "email_outbox_health": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Email Outbox Health",
+            "type": "object"
+          },
+          "empty_state": {
+            "default": false,
+            "title": "Empty State",
+            "type": "boolean"
+          },
+          "inactive_tenants": {
+            "title": "Inactive Tenants",
+            "type": "integer"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          },
+          "pending_subscription_payments": {
+            "title": "Pending Subscription Payments",
+            "type": "integer"
+          },
+          "suspended_subscriptions": {
+            "title": "Suspended Subscriptions",
+            "type": "integer"
+          },
+          "total_active_students": {
+            "title": "Total Active Students",
+            "type": "integer"
+          },
+          "total_teachers": {
+            "title": "Total Teachers",
+            "type": "integer"
+          },
+          "total_tenants": {
+            "title": "Total Tenants",
+            "type": "integer"
+          },
+          "trialing_subscriptions": {
+            "title": "Trialing Subscriptions",
+            "type": "integer"
+          },
+          "verified_billing_revenue_bdt": {
+            "title": "Verified Billing Revenue Bdt",
+            "type": "number"
+          },
+          "verified_invoice_count": {
+            "title": "Verified Invoice Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_tenants",
+          "active_tenants",
+          "inactive_tenants",
+          "active_subscriptions",
+          "trialing_subscriptions",
+          "suspended_subscriptions",
+          "total_active_students",
+          "total_teachers",
+          "admission_funnel",
+          "verified_billing_revenue_bdt",
+          "verified_invoice_count",
+          "pending_subscription_payments",
+          "email_outbox_health"
+        ],
+        "title": "PlatformAnalyticsOverview",
+        "type": "object"
+      },
       "PlatformLoginPayload": {
         "properties": {
           "email": {
@@ -9596,6 +10054,24 @@
             "title": "Guardian Relationship",
             "type": "string"
           },
+          "include_academic_programs": {
+            "default": false,
+            "title": "Include Academic Programs",
+            "type": "boolean"
+          },
+          "medium": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "Bangla",
+            "title": "Medium"
+          },
           "mother_name": {
             "anyOf": [
               {
@@ -9678,6 +10154,66 @@
           "consent_to_contact"
         ],
         "title": "PublicAdmissionApplicationPayload",
+        "type": "object"
+      },
+      "PublicFeedbackPayload": {
+        "properties": {
+          "category": {
+            "default": "FEEDBACK",
+            "maxLength": 40,
+            "title": "Category",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 4000,
+            "minLength": 5,
+            "title": "Message",
+            "type": "string"
+          },
+          "reporter_contact": {
+            "maxLength": 150,
+            "minLength": 5,
+            "title": "Reporter Contact",
+            "type": "string"
+          },
+          "reporter_name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Reporter Name",
+            "type": "string"
+          },
+          "severity": {
+            "default": "LOW",
+            "maxLength": 20,
+            "title": "Severity",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Subject",
+            "type": "string"
+          },
+          "tenant_slug": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant Slug"
+          }
+        },
+        "required": [
+          "subject",
+          "message",
+          "reporter_name",
+          "reporter_contact"
+        ],
+        "title": "PublicFeedbackPayload",
         "type": "object"
       },
       "PublicInquiryPayload": {
@@ -9805,6 +10341,139 @@
           "consent_to_contact"
         ],
         "title": "PublicInquiryPayload",
+        "type": "object"
+      },
+      "PublicManualPaymentPayload": {
+        "properties": {
+          "amount_paid": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Amount Paid"
+          },
+          "application_number": {
+            "maxLength": 64,
+            "minLength": 4,
+            "title": "Application Number",
+            "type": "string"
+          },
+          "evidence_asset_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Asset Id"
+          },
+          "fee_category": {
+            "default": "APPLICATION_FEE",
+            "pattern": "^(APPLICATION_FEE|FINAL_ADMISSION_FEE)$",
+            "title": "Fee Category",
+            "type": "string"
+          },
+          "guardian_phone": {
+            "maxLength": 32,
+            "minLength": 7,
+            "title": "Guardian Phone",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "payment_channel": {
+            "maxLength": 50,
+            "minLength": 2,
+            "title": "Payment Channel",
+            "type": "string"
+          },
+          "sender_number": {
+            "maxLength": 40,
+            "minLength": 4,
+            "title": "Sender Number",
+            "type": "string"
+          },
+          "transaction_id": {
+            "maxLength": 100,
+            "minLength": 4,
+            "title": "Transaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "application_number",
+          "guardian_phone",
+          "payment_channel",
+          "sender_number",
+          "transaction_id",
+          "amount_paid"
+        ],
+        "title": "PublicManualPaymentPayload",
+        "type": "object"
+      },
+      "PublicPaymentIntentPayload": {
+        "properties": {
+          "application_number": {
+            "maxLength": 64,
+            "minLength": 4,
+            "title": "Application Number",
+            "type": "string"
+          },
+          "fee_category": {
+            "default": "APPLICATION_FEE",
+            "pattern": "^(APPLICATION_FEE|FINAL_ADMISSION_FEE)$",
+            "title": "Fee Category",
+            "type": "string"
+          },
+          "gateway": {
+            "pattern": "^(bkash|nagad|sslcommerz|BKASH|NAGAD|SSLCOMMERZ)$",
+            "title": "Gateway",
+            "type": "string"
+          },
+          "guardian_phone": {
+            "maxLength": 32,
+            "minLength": 7,
+            "title": "Guardian Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "application_number",
+          "guardian_phone",
+          "gateway"
+        ],
+        "title": "PublicPaymentIntentPayload",
         "type": "object"
       },
       "PublishResultsPayload": {
@@ -12554,6 +13223,118 @@
         "title": "SubscribePayload",
         "type": "object"
       },
+      "SuperadminIssueTokenPayload": {
+        "properties": {
+          "email": {
+            "maxLength": 150,
+            "minLength": 5,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "SuperadminIssueTokenPayload",
+        "type": "object"
+      },
+      "SuperadminSetupPasswordPayload": {
+        "properties": {
+          "new_password": {
+            "maxLength": 72,
+            "minLength": 10,
+            "title": "New Password",
+            "type": "string"
+          },
+          "setup_token": {
+            "maxLength": 200,
+            "minLength": 16,
+            "title": "Setup Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "setup_token",
+          "new_password"
+        ],
+        "title": "SuperadminSetupPasswordPayload",
+        "type": "object"
+      },
+      "SupportConfigUpdatePayload": {
+        "properties": {
+          "alert_email": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Email"
+          },
+          "important_alerts_only": {
+            "default": true,
+            "title": "Important Alerts Only",
+            "type": "boolean"
+          },
+          "office_address": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Office Address"
+          },
+          "support_email": {
+            "maxLength": 150,
+            "minLength": 5,
+            "title": "Support Email",
+            "type": "string"
+          },
+          "support_hours": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Hours"
+          },
+          "support_phone": {
+            "maxLength": 40,
+            "minLength": 7,
+            "title": "Support Phone",
+            "type": "string"
+          },
+          "whatsapp_number": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Number"
+          }
+        },
+        "required": [
+          "support_email",
+          "support_phone"
+        ],
+        "title": "SupportConfigUpdatePayload",
+        "type": "object"
+      },
       "SwitchWorkspacePayload": {
         "properties": {
           "workspace_id": {
@@ -13307,6 +14088,20 @@
           "school_name"
         ],
         "title": "TenantCreate",
+        "type": "object"
+      },
+      "TenantOperationalActionPayload": {
+        "properties": {
+          "action": {
+            "pattern": "^(invalidate_website_cache|export_summary_json|export_summary_csv)$",
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "TenantOperationalActionPayload",
         "type": "object"
       },
       "TenantResponse": {
@@ -16046,6 +16841,69 @@
         ]
       }
     },
+    "/api/v1/admissions/evidence/{asset_id}": {
+      "get": {
+        "description": "Authorized tenant-staff download/preview of private admission payment evidence.\nEnforces strict tenant_id scoping and logs an audit entry on access.",
+        "operationId": "download_private_admission_evidence_api_v1_admissions_evidence__asset_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Download Private Admission Evidence",
+        "tags": [
+          "Admissions & Enrollment"
+        ]
+      }
+    },
     "/api/v1/admissions/receipts/all": {
       "get": {
         "description": "ADMIN ONLY: Lists all counter & portal receipts issued for this tenant with anti-fraud audit trail.",
@@ -16479,6 +17337,83 @@
         ]
       }
     },
+    "/api/v1/admissions/sessions/{session_id}/fee-config": {
+      "put": {
+        "description": "Tenant-admin fee & discount matrix configuration for live public admission quotes.\nStores structured fee_matrix inside AdmissionSession.class_fees and immediately invalidates\nthe tenant's public website cache so the next quote reflects the update without redeploying.",
+        "operationId": "update_admission_session_fee_config_api_v1_admissions_sessions__session_id__fee_config_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdmissionSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Admission Session Fee Config",
+        "tags": [
+          "Admissions & Enrollment"
+        ]
+      }
+    },
     "/api/v1/admissions/status/{application_number}": {
       "get": {
         "description": "Public or applicant portal tracking endpoint.\nRetrieves application status, admit card info, exam schedule, and selection status.\nIf phone is provided, enforces security validation against guardian_phone.",
@@ -16883,6 +17818,79 @@
         ]
       }
     },
+    "/api/v1/admissions/{application_id}/payments/flag-refund": {
+      "post": {
+        "description": "Flags a verified admission payment for refund/reversal review with full audit trail.",
+        "operationId": "flag_admission_payment_refund_api_v1_admissions__application_id__payments_flag_refund_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdmissionPaymentRefundFlagPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Flag Admission Payment Refund",
+        "tags": [
+          "Admissions & Enrollment"
+        ]
+      }
+    },
     "/api/v1/admissions/{application_id}/payments/initiate": {
       "post": {
         "description": "Calculates server-side payable fee snapshot. Guarantees no client-tampered prices.\nReturns payable fee, currency, supported channels, and instructions.",
@@ -16952,6 +17960,81 @@
           }
         ],
         "summary": "Initiate Admission Payment",
+        "tags": [
+          "Admissions & Enrollment"
+        ]
+      }
+    },
+    "/api/v1/admissions/{application_id}/payments/reject": {
+      "post": {
+        "description": "Rejects manual payment evidence with an explicit reason so guardian can resubmit.",
+        "operationId": "reject_admission_payment_api_v1_admissions__application_id__payments_reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdmissionPaymentRejectPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdmissionApplicationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Reject Admission Payment",
         "tags": [
           "Admissions & Enrollment"
         ]
@@ -17183,6 +18266,75 @@
           }
         ],
         "summary": "Get Admission Receipt",
+        "tags": [
+          "Admissions & Enrollment"
+        ]
+      }
+    },
+    "/api/v1/admissions/{application_id}/receipts": {
+      "get": {
+        "description": "Lists all provisional and final receipts for a single admission application.",
+        "operationId": "list_application_receipts_api_v1_admissions__application_id__receipts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdmissionReceiptResponse"
+                  },
+                  "title": "Response List Application Receipts Api V1 Admissions  Application Id  Receipts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Application Receipts",
         "tags": [
           "Admissions & Enrollment"
         ]
@@ -18778,7 +19930,7 @@
     },
     "/api/v1/analytics/overview": {
       "get": {
-        "description": "Core Analytics Hub: Feeds the main dashboard with real-time stats and AI predictions.\n(Using dynamic simulation for UI completeness)",
+        "description": "Source-backed tenant analytics hub.\nEvery metric is strictly filtered by verified tenant_id and reports exact source tables,\nAsia/Dhaka time range, aggregation logic, empty-state status, and degraded sections.\nSimulated predictive modeling is explicitly disabled.",
         "operationId": "get_dashboard_analytics_api_v1_analytics_overview_get",
         "parameters": [
           {
@@ -18826,6 +19978,61 @@
           }
         ],
         "summary": "Get Dashboard Analytics",
+        "tags": [
+          "Dashboard Analytics"
+        ]
+      }
+    },
+    "/api/v1/analytics/platform/overview": {
+      "get": {
+        "description": "Platform-owner-only aggregated analytics.\nReads strictly from authoritative database tables without exposing any student/guardian PII.",
+        "operationId": "get_platform_analytics_overview_api_v1_analytics_platform_overview_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformAnalyticsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Platform Analytics Overview",
         "tags": [
           "Dashboard Analytics"
         ]
@@ -21075,7 +22282,7 @@
     },
     "/api/v1/auth/mfa/status": {
       "get": {
-        "description": "Returns active MFA configuration status and remaining recovery codes.",
+        "description": "Returns active MFA configuration status and remaining recovery codes from encrypted DB storage.",
         "operationId": "get_user_mfa_status_api_v1_auth_mfa_status_get",
         "parameters": [
           {
@@ -29719,6 +30926,855 @@
         ]
       }
     },
+    "/api/v1/platform/auth/setup-password": {
+      "post": {
+        "description": "Consumes a short-lived, single-use superadmin setup token to set an independent password.\nEnforces password strength, replay protection, and immutable high-risk audit logging.",
+        "operationId": "complete_superadmin_password_setup_api_v1_platform_auth_setup_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuperadminSetupPasswordPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Complete Superadmin Password Setup",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/owner/admissions": {
+      "get": {
+        "description": "Per-tenant aggregate admission funnel (zero student/guardian PII).",
+        "operationId": "get_platform_owner_admission_activity_api_v1_platform_owner_admissions_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Platform Owner Admission Activity",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/owner/alerts/important": {
+      "post": {
+        "description": "Audited trigger for important-only owner alerts (ordinary/LOW severities are filtered).",
+        "operationId": "trigger_owner_important_alert_api_v1_platform_owner_alerts_important_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportantAlertTriggerPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Trigger Owner Important Alert",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/owner/feedback": {
+      "get": {
+        "operationId": "list_owner_feedback_tickets_api_v1_platform_owner_feedback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Owner Feedback Tickets",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/owner/feedback/{ticket_id}": {
+      "patch": {
+        "operationId": "triage_owner_feedback_ticket_api_v1_platform_owner_feedback__ticket_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackTriagePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Triage Owner Feedback Ticket",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/owner/notifications": {
+      "get": {
+        "description": "Returns redacted email outbox delivery logs and aggregate delivery health.",
+        "operationId": "get_owner_notification_logs_api_v1_platform_owner_notifications_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Owner Notification Logs",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/owner/overview": {
+      "get": {
+        "description": "Platform-owner-only unified operational control center snapshot.\nAll metrics are strictly source-backed from authoritative tables; zero fabricated values.",
+        "operationId": "get_platform_owner_overview_api_v1_platform_owner_overview_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Platform Owner Overview",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/owner/superadmins": {
+      "get": {
+        "description": "Audits the exact four intended platform superadmin accounts (never exposes password hashes).",
+        "operationId": "list_platform_superadmins_api_v1_platform_owner_superadmins_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Platform Superadmins",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/owner/superadmins/issue-setup-token": {
+      "post": {
+        "description": "Issues a short-lived (24h), single-use setup token for an intended superadmin account\nso the account holder can set an independent password without sharing credentials.",
+        "operationId": "issue_superadmin_setup_token_endpoint_api_v1_platform_owner_superadmins_issue_setup_token_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuperadminIssueTokenPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Issue Superadmin Setup Token Endpoint",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/owner/support-config": {
+      "get": {
+        "operationId": "get_owner_support_config_api_v1_platform_owner_support_config_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Owner Support Config",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      },
+      "put": {
+        "operationId": "update_owner_support_config_api_v1_platform_owner_support_config_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportConfigUpdatePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Owner Support Config",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/owner/tenants/{tenant_id}/actions": {
+      "post": {
+        "operationId": "run_tenant_operational_action_api_v1_platform_owner_tenants__tenant_id__actions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantOperationalActionPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Run Tenant Operational Action",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/owner/tenants/{tenant_id}/service-status": {
+      "get": {
+        "operationId": "get_tenant_service_status_api_v1_platform_owner_tenants__tenant_id__service_status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Tenant Service Status",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/public/feedback": {
+      "post": {
+        "description": "Rate-limited feedback & complaint intake.\nTriggers an important-only owner alert ONLY for CRITICAL severity or high-priority\ncategories (SECURITY, PAYMENT_DISPUTE, SERVICE_OUTAGE). Ordinary feedback is logged only.",
+        "operationId": "submit_public_feedback_api_v1_platform_public_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicFeedbackPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Public Feedback",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/public/support-profile": {
+      "get": {
+        "description": "Returns strictly public owner-controlled platform support contact metadata.\nNever exposes internal alert rules, email addresses beyond public support, or secrets.",
+        "operationId": "get_public_support_profile_api_v1_platform_public_support_profile_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Public Support Profile",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
     "/api/v1/public/site/academics": {
       "get": {
         "operationId": "get_public_site_academics_api_v1_public_site_academics_get",
@@ -29858,6 +31914,86 @@
         ]
       }
     },
+    "/api/v1/public/site/admissions/manual-payment": {
+      "post": {
+        "description": "Guardian submits manual payment evidence (bKash/Nagad/Rocket/Bank/Counter) for admin review.\nNever marks payment PAID directly; transitions to UNDER_REVIEW and enforces duplicate TxID checks.",
+        "operationId": "submit_public_admission_manual_payment_api_v1_public_site_admissions_manual_payment_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicManualPaymentPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Public Admission Manual Payment",
+        "tags": [
+          "Public Institutional Website"
+        ]
+      }
+    },
+    "/api/v1/public/site/admissions/manual-payment/evidence": {
+      "post": {
+        "description": "Uploads private manual payment evidence (JPEG/PNG/WebP/PDF, max 5MB) bound strictly\nto an origin-resolved tenant and verified (application_number, guardian_phone).\nFiles are ALWAYS stored with is_public=False.",
+        "operationId": "upload_public_admission_payment_evidence_api_v1_public_site_admissions_manual_payment_evidence_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_public_admission_payment_evidence_api_v1_public_site_admissions_manual_payment_evidence_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Public Admission Payment Evidence",
+        "tags": [
+          "Public Institutional Website"
+        ]
+      }
+    },
     "/api/v1/public/site/admissions/options": {
       "get": {
         "description": "Return only open admission sessions and their public class options for the verified origin.",
@@ -29873,6 +32009,138 @@
           }
         },
         "summary": "Get Public Admission Options",
+        "tags": [
+          "Public Institutional Website"
+        ]
+      }
+    },
+    "/api/v1/public/site/admissions/payment-intent": {
+      "post": {
+        "description": "Creates a server-side payment intent for live gateway checkout ONLY when gateway\ncredentials are configured. Returns HTTP 503 truthfully when live gateway is inactive,\npreserving office and manual payment paths. Never marks payment paid.",
+        "operationId": "create_public_admission_payment_intent_api_v1_public_site_admissions_payment_intent_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicPaymentIntentPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Public Admission Payment Intent",
+        "tags": [
+          "Public Institutional Website"
+        ]
+      }
+    },
+    "/api/v1/public/site/admissions/quote": {
+      "get": {
+        "description": "Computes a live, Decimal-exact admission fee quote from the tenant's active session\nconfiguration (resolved strictly from verified Origin hostname).\nAny update made by the tenant admin takes effect immediately on the next call.",
+        "operationId": "get_public_admission_fee_quote_api_v1_public_site_admissions_quote_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "class_name",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Class Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "medium",
+            "required": false,
+            "schema": {
+              "default": "Bangla",
+              "maxLength": 20,
+              "title": "Medium",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": "ONLINE",
+              "maxLength": 20,
+              "title": "Channel",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 36,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_academic_programs",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Academic Programs",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Public Admission Fee Quote",
         "tags": [
           "Public Institutional Website"
         ]
@@ -29962,6 +32230,47 @@
           }
         },
         "summary": "Track Public Admission Status",
+        "tags": [
+          "Public Institutional Website"
+        ]
+      }
+    },
+    "/api/v1/public/site/admissions/webhook/{gateway}": {
+      "post": {
+        "description": "Cryptographically signed, replay-protected webhook for verified live admission payments.\nNever trusts browser redirects. Validates HMAC-SHA256 signature, event replay ledger,\ncurrency (BDT), exact server-side expected amount, and tenant-scoped reference.",
+        "operationId": "handle_public_admission_payment_webhook_api_v1_public_site_admissions_webhook__gateway__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gateway",
+            "required": true,
+            "schema": {
+              "title": "Gateway",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Handle Public Admission Payment Webhook",
         "tags": [
           "Public Institutional Website"
         ]
@@ -36403,6 +38712,308 @@
           }
         ],
         "summary": "Upload Admin Media Asset",
+        "tags": [
+          "Institutional Website CMS & Lead CRM"
+        ]
+      }
+    },
+    "/api/v1/website/admin/media/reconcile-orphans": {
+      "post": {
+        "operationId": "reconcile_admin_media_orphans_api_v1_website_admin_media_reconcile_orphans_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Reconcile Admin Media Orphans",
+        "tags": [
+          "Institutional Website CMS & Lead CRM"
+        ]
+      }
+    },
+    "/api/v1/website/admin/media/usage": {
+      "get": {
+        "description": "Returns tenant-scoped storage usage metrics (public vs private assets).",
+        "operationId": "get_admin_media_usage_api_v1_website_admin_media_usage_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Admin Media Usage",
+        "tags": [
+          "Institutional Website CMS & Lead CRM"
+        ]
+      }
+    },
+    "/api/v1/website/admin/media/{asset_id}": {
+      "delete": {
+        "description": "Deletes a tenant-owned media asset from storage & metadata ledger with audit trail.",
+        "operationId": "delete_admin_media_asset_api_v1_website_admin_media__asset_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Admin Media Asset",
+        "tags": [
+          "Institutional Website CMS & Lead CRM"
+        ]
+      },
+      "get": {
+        "description": "Returns asset metadata and a tenant-authorized preview/signed URL.",
+        "operationId": "get_admin_media_asset_detail_api_v1_website_admin_media__asset_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Admin Media Asset Detail",
+        "tags": [
+          "Institutional Website CMS & Lead CRM"
+        ]
+      }
+    },
+    "/api/v1/website/admin/media/{asset_id}/replace": {
+      "put": {
+        "description": "Safely replaces an existing tenant-owned media asset:\nuploads & validates the new object first, updates metadata, then removes the old object.",
+        "operationId": "replace_admin_media_asset_api_v1_website_admin_media__asset_id__replace_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_replace_admin_media_asset_api_v1_website_admin_media__asset_id__replace_put"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Replace Admin Media Asset",
         "tags": [
           "Institutional Website CMS & Lead CRM"
         ]

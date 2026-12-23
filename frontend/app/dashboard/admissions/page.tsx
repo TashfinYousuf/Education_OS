@@ -63,6 +63,28 @@ interface AdmissionApplication {
   rejection_reason?: string | null;
   review_notes?: string | null;
   enrolled_student_id?: string | null;
+  documents_metadata?: {
+    payment_submissions?: Array<{
+      submission_id?: string;
+      fee_category?: string;
+      payment_channel?: string;
+      payment_method?: string;
+      sender_number?: string;
+      transaction_id?: string;
+      transaction_reference?: string;
+      amount_paid?: number;
+      status?: string;
+      rejection_reason?: string;
+      submitted_at?: string;
+      evidence_asset_id?: string | null;
+    }>;
+    refund_reviews?: Array<{
+      flag_id?: string;
+      reason?: string;
+      status?: string;
+      flagged_at?: string;
+    }>;
+  } | null;
   created_at: string;
 }
 
@@ -110,6 +132,8 @@ export default function AdmissionsCenterPage() {
   const [isSessionModalOpen, setIsSessionModalOpen] = useState(false);
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [activeReceipt, setActiveReceipt] = useState<AdmissionReceipt | null>(null);
+  const [appReceipts, setAppReceipts] = useState<AdmissionReceipt[]>([]);
+  const [rejectReason, setRejectReason] = useState("");
 
   // Form States
   const [scoreInput, setScoreInput] = useState("");
@@ -409,12 +433,54 @@ export default function AdmissionsCenterPage() {
     }
   };
 
-  // Handler: View Receipt
+  // Handler: Reject Manual Payment
+  const handleRejectPayment = async () => {
+    if (!selectedApp) return;
+    const reason = rejectReason.trim();
+    if (reason.length < 5) {
+      setActionError("Rejection reason must be at least 5 characters.");
+      return;
+    }
+    setActionLoading(true);
+    setActionError(null);
+    try {
+      const res = await fetchWithTenant(`/api/v1/admissions/${selectedApp.id}/payments/reject`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fee_category: verifyCategory, reason }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(typeof err.detail === "string" ? err.detail : "Failed to reject payment.");
+      }
+      setActionSuccess("Manual payment rejected. Guardian may resubmit valid evidence.");
+      setRejectReason("");
+      setIsVerifyModalOpen(false);
+      loadAllData();
+    } catch (e: unknown) {
+      setActionError(e instanceof Error ? e.message : "Failed to reject payment.");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Handler: View Receipt (loads provisional + final receipts)
   const handleViewReceipt = async (appId: string) => {
     try {
+      const listRes = await fetchWithTenant(`/api/v1/admissions/${appId}/receipts`);
+      if (listRes.ok) {
+        const listData = (await listRes.json()) as AdmissionReceipt[];
+        setAppReceipts(Array.isArray(listData) ? listData : []);
+        if (Array.isArray(listData) && listData.length > 0) {
+          setActiveReceipt(listData[listData.length - 1]);
+          setIsReceiptModalOpen(true);
+          return;
+        }
+      }
       const res = await fetchWithTenant(`/api/v1/admissions/${appId}/receipt`);
       if (res.ok) {
         const data = await res.json();
+        setAppReceipts([data]);
         setActiveReceipt(data);
         setIsReceiptModalOpen(true);
       } else {
@@ -1104,7 +1170,42 @@ export default function AdmissionsCenterPage() {
               )}
             </div>
 
-            <div className="border-t border-gray-200 dark:border-gray-700 pt-4 flex justify-end">
+            {selectedApp.documents_metadata?.payment_submissions && selectedApp.documents_metadata.payment_submissions.length > 0 && (
+              <div className="border-t border-gray-200 dark:border-gray-700 pt-4 space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">Manual Payment Submissions</h3>
+                <div className="space-y-2">
+                  {selectedApp.documents_metadata.payment_submissions.map((sub, idx) => (
+                    <div key={sub.submission_id || idx} className="rounded-lg border border-gray-200 dark:border-gray-700 p-3 text-xs space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-gray-900 dark:text-white">
+                          {sub.payment_channel || sub.payment_method || "Manual"} · ৳{sub.amount_paid ?? 0}
+                        </span>
+                        <span className={`px-2 py-0.5 rounded-full font-bold ${sub.status === "VERIFIED" ? "bg-emerald-100 text-emerald-800" : sub.status === "REJECTED" ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-800"}`}>
+                          {sub.status || "UNDER_REVIEW"}
+                        </span>
+                      </div>
+                      <p className="font-mono text-gray-600 dark:text-gray-300">
+                        Trx: {sub.transaction_id || sub.transaction_reference || "—"} · Sender: {sub.sender_number || "—"}
+                      </p>
+                      {sub.evidence_asset_id && (
+                        <p className="text-indigo-600 dark:text-indigo-400">Private evidence attached (ID: {sub.evidence_asset_id})</p>
+                      )}
+                      {sub.rejection_reason && (
+                        <p className="text-rose-600">Rejection reason: {sub.rejection_reason}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="border-t border-gray-200 dark:border-gray-700 pt-4 flex justify-between gap-2">
+              <button
+                onClick={() => handleViewReceipt(selectedApp.id)}
+                className="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-sm font-semibold"
+              >
+                View Provisional / Final Receipts
+              </button>
               <button
                 onClick={() => setIsViewModalOpen(false)}
                 className="px-4 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg text-sm font-semibold"
@@ -1233,22 +1334,43 @@ export default function AdmissionsCenterPage() {
                   className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Rejection Reason (only used if rejecting manual payment)
+                </label>
+                <input
+                  type="text"
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  placeholder="e.g. Transaction ID not found in bKash statement"
+                  className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm"
+                />
+              </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-wrap justify-between gap-2 pt-2">
               <button
-                onClick={() => setIsVerifyModalOpen(false)}
-                className="px-3 py-2 text-sm text-gray-600 dark:text-gray-300"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleVerifyPayment}
+                onClick={handleRejectPayment}
                 disabled={actionLoading}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold shadow-sm"
+                className="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-sm font-semibold"
               >
-                {actionLoading ? "Verifying..." : "Verify & Issue Receipt"}
+                Reject Payment
               </button>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setIsVerifyModalOpen(false)}
+                  className="px-3 py-2 text-sm text-gray-600 dark:text-gray-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleVerifyPayment}
+                  disabled={actionLoading}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold shadow-sm"
+                >
+                  {actionLoading ? "Verifying..." : "Verify & Issue Receipt"}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1409,8 +1531,27 @@ export default function AdmissionsCenterPage() {
           <div className="bg-white dark:bg-gray-900 rounded-2xl max-w-lg w-full p-6 space-y-4 border border-gray-200 dark:border-gray-700 shadow-2xl">
             {/* Header / Watermark */}
             <div className="text-center border-b border-gray-200 dark:border-gray-800 pb-4 relative">
+              {appReceipts.length > 1 && (
+                <div className="flex flex-wrap justify-center gap-1.5 mb-3">
+                  {appReceipts.map((r) => (
+                    <button
+                      key={r.id}
+                      onClick={() => setActiveReceipt(r)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                        activeReceipt.id === r.id
+                          ? "bg-indigo-600 text-white border-indigo-600"
+                          : "bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700"
+                      }`}
+                    >
+                      {r.fee_category === "PROVISIONAL_APPLICATION" ? "Provisional" : r.fee_category} · {r.receipt_number}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="text-xs uppercase tracking-wider font-bold text-indigo-600 dark:text-indigo-400">
-                Official Institutional Counter Receipt
+                {activeReceipt.fee_category === "PROVISIONAL_APPLICATION"
+                  ? "Provisional Application Receipt (Pending Verification)"
+                  : "Official Institutional Receipt"}
               </div>
               <h2 className="text-xl font-bold text-gray-900 dark:text-white mt-1">
                 {institutionName || "EducationOS Institution"}

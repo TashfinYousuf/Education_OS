@@ -162,6 +162,18 @@ class AdmissionPaymentVerifyPayload(BaseModel):
     notes: Optional[str] = None
 
 
+class AdmissionPaymentRejectPayload(BaseModel):
+    fee_category: str = Field(default="APPLICATION_FEE", pattern="^(APPLICATION_FEE|FINAL_ADMISSION_FEE)$")
+    reason: str = Field(..., min_length=5, max_length=500)
+    submission_id: Optional[str] = Field(None, max_length=64)
+
+
+class AdmissionPaymentRefundFlagPayload(BaseModel):
+    fee_category: str = Field(default="APPLICATION_FEE", pattern="^(APPLICATION_FEE|FINAL_ADMISSION_FEE|FINAL_ADMISSION)$")
+    reason: str = Field(..., min_length=5, max_length=500)
+    receipt_number: Optional[str] = Field(None, max_length=64)
+
+
 class AdmissionReceiptResponse(BaseModel):
     id: uuid.UUID
     tenant_id: str
@@ -198,6 +210,7 @@ class AdmissionApplicationResponse(AdmissionApplicationBase):
     admit_card_number: Optional[str] = None
     entrance_exam_roll: Optional[str] = None
     entrance_exam_score: Optional[Decimal] = None
+    documents_metadata: Optional[Dict[str, Any]] = None
     entrance_exam_details: Optional[Dict[str, Any]] = None
     selection_status: Optional[str] = "PENDING"
     documents_metadata: Optional[Dict[str, Any]] = None

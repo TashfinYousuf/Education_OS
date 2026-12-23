@@ -2,6 +2,7 @@
 import uuid
 import datetime
 import json
+import logging
 from decimal import Decimal
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -20,12 +21,15 @@ from app.api.deps import (
 from app.core.db_utils import count_rows
 from app.core.rbac import Permission
 from app.models.admission import AdmissionApplication, AdmissionSession, AdmissionReceipt
+from app.models.audit import AuditLog
 from app.models.student import Student
 from app.models.users import Teacher
 from app.models.academic import StudentEnrollmentHistory
 from app.models.guardian import Guardian, GuardianStudentLink, GuardianRelationship
 from app.models.finance import Invoice, InvoiceLineItem, InvoiceStatus
+from app.services.email_service import enqueue_templated_email
 from app.services.identity_service import IdentityService
+from app.services.institution import get_institution_profile
 from app.schemas.admission import (
     AdmissionApplicationCreate,
     AdmissionApplicationUpdate,
@@ -41,8 +45,12 @@ from app.schemas.admission import (
     AdmissionSelectionPayload,
     AdmissionManualPaymentSubmitPayload,
     AdmissionPaymentVerifyPayload,
+    AdmissionPaymentRejectPayload,
+    AdmissionPaymentRefundFlagPayload,
     AdmissionReceiptResponse,
 )
+
+logger = logging.getLogger("educationos.admissions")
 
 router = APIRouter()
 
@@ -216,7 +224,108 @@ def update_admission_session(
     session.updated_at = datetime.datetime.now(datetime.timezone.utc)
     db.commit()
     db.refresh(session)
+    try:
+        from app.services.website_service import bump_site_cache_version
+        bump_site_cache_version(str(tenant_id))
+    except Exception as exc:
+        logger.warning("Could not bump site cache version after session update: %s", type(exc).__name__)
     return session
+
+
+@router.put("/sessions/{session_id}/fee-config", response_model=AdmissionSessionResponse)
+def update_admission_session_fee_config(
+    session_id: uuid.UUID,
+    payload: dict,
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    claims: dict = Depends(require_roles(["admin", "superadmin"])),
+):
+    """
+    Tenant-admin fee & discount matrix configuration for live public admission quotes.
+    Stores structured fee_matrix inside AdmissionSession.class_fees and immediately invalidates
+    the tenant's public website cache so the next quote reflects the update without redeploying.
+    """
+    tid = str(tenant_id)
+    session = db.query(AdmissionSession).filter(
+        AdmissionSession.id == session_id,
+        AdmissionSession.tenant_id == tid,
+    ).with_for_update().first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Admission session not found.")
+
+    fee_matrix = payload.get("fee_matrix")
+    if not isinstance(fee_matrix, dict) or not isinstance(fee_matrix.get("components"), dict):
+        raise HTTPException(status_code=422, detail="fee_matrix with a 'components' object is required.")
+
+    # Safety: discounts must stay mutually exclusive (online replaces standard, never stacked)
+    discounts = fee_matrix.get("discounts")
+    if isinstance(discounts, dict):
+        discounts["mutually_exclusive"] = True
+
+    existing_cf = dict(session.class_fees) if isinstance(session.class_fees, dict) else {}
+    existing_cf["fee_matrix"] = fee_matrix
+    session.class_fees = existing_cf
+    session.updated_at = datetime.datetime.now(datetime.timezone.utc)
+
+    db.add(AuditLog(
+        tenant_id=tid,
+        timestamp=session.updated_at,
+        actor_id=str(claims.get("user_id") or "admin"),
+        action_type="admission.fee_config_updated",
+        target_entity=str(session.id),
+        risk_level="Medium",
+        event_payload={"session_id": str(session.id), "academic_year": session.academic_year},
+    ))
+    db.commit()
+    db.refresh(session)
+
+    try:
+        from app.services.website_service import bump_site_cache_version
+        bump_site_cache_version(tid)
+    except Exception as exc:
+        logger.warning("Could not bump site cache version after fee config update: %s", type(exc).__name__)
+    return session
+
+
+@router.get("/evidence/{asset_id}")
+def download_private_admission_evidence(
+    asset_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    claims: dict = Depends(require_roles(["admin", "superadmin", "finance_officer", "accountant"])),
+):
+    """
+    Authorized tenant-staff download/preview of private admission payment evidence.
+    Enforces strict tenant_id scoping and logs an audit entry on access.
+    """
+    from fastapi.responses import Response as FastAPIResponse
+    from app.services.storage_service import StorageService
+
+    tid = str(tenant_id)
+    try:
+        file_bytes, asset = StorageService.download_file(db, tid, asset_id)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Evidence asset not found for this tenant.")
+
+    db.add(AuditLog(
+        tenant_id=tid,
+        timestamp=datetime.datetime.now(datetime.timezone.utc),
+        actor_id=str(claims.get("user_id") or "staff"),
+        action_type="admission.evidence_accessed",
+        target_entity=str(asset.id),
+        risk_level="Low",
+        event_payload={"asset_id": str(asset.id), "category": asset.category, "is_public": bool(asset.is_public)},
+    ))
+    db.commit()
+    return FastAPIResponse(
+        content=file_bytes,
+        media_type=asset.mime_type or "application/octet-stream",
+        headers={
+            "Content-Disposition": f'inline; filename="{asset.file_name}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 # ============================================================================
@@ -901,12 +1010,29 @@ def verify_admission_payment(
     if existing_receipt:
         return existing_receipt
 
+    # Duplicate transaction reference guard across other applications within tenant
+    if payload.transaction_reference:
+        tx_norm = payload.transaction_reference.strip().lower()
+        dup_rcp = db.query(AdmissionReceipt).filter(
+            AdmissionReceipt.tenant_id == tid,
+            func.lower(AdmissionReceipt.transaction_reference) == tx_norm,
+            AdmissionReceipt.application_id != app.id,
+        ).first()
+        if dup_rcp:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This transaction reference is already linked to another verified receipt.",
+            )
+
     # Generate sequential tamper-proof receipt number
     receipt_num = _generate_receipt_number(db, tid, app.academic_year)
     now = datetime.datetime.now(datetime.timezone.utc)
+    tx_ref = (payload.transaction_reference or f"TXN-{uuid.uuid4().hex[:8].upper()}").strip()
 
     # Immutable receipt payload snapshot
     snapshot = {
+        "receipt_type": "FINAL",
+        "status": "VERIFIED",
         "receipt_number": receipt_num,
         "application_number": app.application_number,
         "student_name": f"{app.first_name} {app.last_name}",
@@ -919,7 +1045,7 @@ def verify_admission_payment(
         "amount_paid": float(amount),
         "currency": "BDT",
         "payment_method": payload.payment_method or "Cash Counter",
-        "transaction_reference": payload.transaction_reference or f"TXN-{uuid.uuid4().hex[:8].upper()}",
+        "transaction_reference": tx_ref,
         "issued_by_user_id": str(claims.get("user_id")),
         "issued_at": now.isoformat(),
         "institution_tenant_id": tid,
@@ -934,13 +1060,27 @@ def verify_admission_payment(
         amount_paid=amount,
         currency="BDT",
         payment_method=payload.payment_method or "Cash Counter",
-        transaction_reference=payload.transaction_reference or snapshot["transaction_reference"],
+        transaction_reference=tx_ref,
         fee_category=payload.fee_category,
         receipt_payload=snapshot,
         issued_by_user_id=str(claims.get("user_id")),
         issued_at=now,
     )
     db.add(new_receipt)
+
+    # Mark matching manual payment submissions as VERIFIED
+    docs = _ensure_dict(app.documents_metadata)
+    subs = docs.get("payment_submissions", [])
+    if isinstance(subs, list) and subs:
+        updated_subs = []
+        for sub in subs:
+            if isinstance(sub, dict) and sub.get("fee_category") == payload.fee_category:
+                sub_tx = str(sub.get("transaction_id") or sub.get("transaction_reference") or "").strip().lower()
+                if sub_tx == tx_ref.lower() or sub.get("status") == "UNDER_REVIEW":
+                    sub = {**sub, "status": "VERIFIED", "verified_at": now.isoformat(), "verified_by": str(claims.get("user_id"))}
+            updated_subs.append(sub)
+        docs["payment_submissions"] = updated_subs
+        app.documents_metadata = docs
 
     # Update application & invoice status
     if is_app_fee:
@@ -957,9 +1097,191 @@ def verify_admission_payment(
             inv.status = InvoiceStatus.PAID.value
             inv.paid_amount = amount
 
+    db.add(AuditLog(
+        tenant_id=tid,
+        timestamp=now,
+        actor_id=str(claims.get("user_id") or "admin"),
+        action_type="admission.payment_verified",
+        target_entity=app.application_number,
+        risk_level="Low",
+        event_payload={
+            "receipt_number": receipt_num,
+            "fee_category": payload.fee_category,
+            "amount_paid": float(amount),
+            "payment_method": payload.payment_method or "Cash Counter",
+            "transaction_reference": tx_ref,
+        },
+    ))
+
+    # Capture primitives before commit so post-commit email enqueue never reads expired attrs
+    app_id = app.id
+    app_number = app.application_number
+    guardian_email = app.guardian_email
+    guardian_name = app.guardian_name
+    pay_method_label = payload.payment_method or "Cash Counter"
+    amount_str = f"{amount:.2f}"
+    fee_cat = payload.fee_category
+
     db.commit()
     db.refresh(new_receipt)
+
+    # Enqueue verification email strictly AFTER commit (avoids nested savepoint conflict on SQLite)
+    if guardian_email:
+        try:
+            inst = get_institution_profile(db, tid)
+            enqueue_templated_email(
+                db=db,
+                tenant_id=tid,
+                to_email=guardian_email,
+                template_key="admission_payment_verified",
+                context={
+                    "school_name": inst.name or "School",
+                    "application_number": app_number,
+                    "receipt_number": receipt_num,
+                    "amount": amount_str,
+                    "currency": "BDT",
+                    "payment_method": pay_method_label,
+                    "guardian_name": guardian_name,
+                },
+                idempotency_key=f"admission_payment_verified:{app_id}:{fee_cat}",
+                commit=True,
+            )
+        except Exception as exc:
+            db.rollback()
+            logger.warning("Could not enqueue admission payment verified email app=%s: %s", app_id, type(exc).__name__)
+
+    db.refresh(new_receipt)
     return new_receipt
+
+
+@router.post("/{application_id}/payments/reject", response_model=AdmissionApplicationResponse)
+def reject_admission_payment(
+    application_id: uuid.UUID,
+    payload: AdmissionPaymentRejectPayload,
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    claims: dict = Depends(require_roles(["admin", "superadmin", "finance_officer", "accountant"])),
+):
+    """
+    Rejects manual payment evidence with an explicit reason so guardian can resubmit.
+    """
+    tid = str(tenant_id)
+    app = db.query(AdmissionApplication).filter(
+        AdmissionApplication.id == application_id,
+        AdmissionApplication.tenant_id == tid,
+    ).with_for_update().first()
+    if not app:
+        raise HTTPException(status_code=404, detail="Admission application not found.")
+
+    now = datetime.datetime.now(datetime.timezone.utc)
+    docs = _ensure_dict(app.documents_metadata)
+    subs = list(docs.get("payment_submissions", []))
+    updated_subs = []
+    for sub in subs:
+        if isinstance(sub, dict) and sub.get("fee_category") == payload.fee_category:
+            if (payload.submission_id and sub.get("submission_id") == payload.submission_id) or (
+                not payload.submission_id and sub.get("status") == "UNDER_REVIEW"
+            ):
+                sub = {
+                    **sub,
+                    "status": "REJECTED",
+                    "rejection_reason": payload.reason.strip(),
+                    "reviewed_by": str(claims.get("user_id") or "staff"),
+                    "reviewed_at": now.isoformat(),
+                }
+        updated_subs.append(sub)
+    docs["payment_submissions"] = updated_subs
+    app.documents_metadata = docs
+
+    if payload.fee_category == "APPLICATION_FEE":
+        app.payment_status = "REJECTED"
+    else:
+        app.final_fee_payment_status = "REJECTED"
+
+    db.add(AuditLog(
+        tenant_id=tid,
+        timestamp=now,
+        actor_id=str(claims.get("user_id") or "staff"),
+        action_type="admission.payment_rejected",
+        target_entity=app.application_number,
+        risk_level="Medium",
+        event_payload={
+            "fee_category": payload.fee_category,
+            "submission_id": payload.submission_id,
+            "reason": payload.reason.strip(),
+        },
+    ))
+    db.commit()
+    db.refresh(app)
+    return app
+
+
+@router.post("/{application_id}/payments/flag-refund")
+def flag_admission_payment_refund(
+    application_id: uuid.UUID,
+    payload: AdmissionPaymentRefundFlagPayload,
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    claims: dict = Depends(require_roles(["admin", "superadmin", "accountant"])),
+):
+    """
+    Flags a verified admission payment for refund/reversal review with full audit trail.
+    """
+    tid = str(tenant_id)
+    app = db.query(AdmissionApplication).filter(
+        AdmissionApplication.id == application_id,
+        AdmissionApplication.tenant_id == tid,
+    ).with_for_update().first()
+    if not app:
+        raise HTTPException(status_code=404, detail="Admission application not found.")
+
+    now = datetime.datetime.now(datetime.timezone.utc)
+    docs = _ensure_dict(app.documents_metadata)
+    reviews = list(docs.get("refund_reviews", []))
+    flag_record = {
+        "flag_id": f"RFND-{uuid.uuid4().hex[:8].upper()}",
+        "fee_category": payload.fee_category,
+        "receipt_number": payload.receipt_number,
+        "reason": payload.reason.strip(),
+        "status": "REFUND_REVIEW",
+        "flagged_by": str(claims.get("user_id") or "staff"),
+        "flagged_at": now.isoformat(),
+    }
+    reviews.append(flag_record)
+    docs["refund_reviews"] = reviews
+    app.documents_metadata = docs
+
+    db.add(AuditLog(
+        tenant_id=tid,
+        timestamp=now,
+        actor_id=str(claims.get("user_id") or "staff"),
+        action_type="admission.payment_refund_flagged",
+        target_entity=app.application_number,
+        risk_level="High",
+        event_payload=flag_record,
+    ))
+    db.commit()
+    return {"status": "REFUND_REVIEW", "application_number": app.application_number, "flag": flag_record}
+
+
+@router.get("/{application_id}/receipts", response_model=List[AdmissionReceiptResponse])
+def list_application_receipts(
+    application_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    _=Depends(require_roles(["admin", "superadmin", "finance_officer", "accountant"])),
+):
+    """Lists all provisional and final receipts for a single admission application."""
+    tid = str(tenant_id)
+    return (
+        db.query(AdmissionReceipt)
+        .filter(
+            AdmissionReceipt.tenant_id == tid,
+            AdmissionReceipt.application_id == application_id,
+        )
+        .order_by(AdmissionReceipt.issued_at.asc())
+        .all()
+    )
 
 
 @router.get("/{application_id}/receipt", response_model=AdmissionReceiptResponse)
@@ -1079,6 +1401,32 @@ def enroll_admitted_student(
                 detail="Application fee must be paid before official student enrollment."
             )
 
+    # Seat Capacity Guard (when configured on linked AdmissionSession)
+    if app.session_id:
+        sess = db.query(AdmissionSession).filter(
+            AdmissionSession.id == app.session_id,
+            AdmissionSession.tenant_id == tid,
+        ).first()
+        if sess and isinstance(sess.max_seats, dict) and app.class_name in sess.max_seats:
+            try:
+                cap = int(sess.max_seats[app.class_name])
+            except (TypeError, ValueError):
+                cap = 0
+            if cap > 0:
+                enrolled_in_class = count_rows(
+                    db,
+                    AdmissionApplication,
+                    AdmissionApplication.tenant_id == tid,
+                    AdmissionApplication.session_id == app.session_id,
+                    AdmissionApplication.class_name == app.class_name,
+                    AdmissionApplication.status == "ENROLLED",
+                )
+                if enrolled_in_class >= cap:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail=f"Seat capacity ({cap}) has been reached for {app.class_name}.",
+                    )
+
     now = datetime.datetime.now(datetime.timezone.utc)
 
     # 1. Resolve Unique Admission Number
@@ -1182,40 +1530,22 @@ def enroll_admitted_student(
         )
         db.add(link)
 
-    # 5. Provision Student and Guardian IAM accounts & activation invitations
-    try:
-        IdentityService.provision_student_account(
-            db=db,
-            tenant_id=tid,
-            student_id=student.id,
-            created_by_user_id=claims.get("user_id")
-        )
-        IdentityService.provision_guardian_account(
-            db=db,
-            tenant_id=tid,
-            guardian_id=guardian.id,
-            created_by_user_id=claims.get("user_id")
-        )
-    except Exception:
-        # Do not block academic enrollment if IAM notification fails
-        pass
-
-    # 6. Finalize Application Record & Link Receipts
+    # 5. Finalize Application Record & Link Receipts (tenant-scoped)
     app.status = "ENROLLED"
     app.enrolled_student_id = student.id
     app.enrolled_at = now
 
-    # Update Invoices to point to student.id
+    # Update Invoices to point to student.id (strictly tenant-scoped)
     if app.invoice_id:
-        inv = db.query(Invoice).filter(Invoice.id == app.invoice_id).first()
+        inv = db.query(Invoice).filter(Invoice.id == app.invoice_id, Invoice.tenant_id == tid).first()
         if inv:
             inv.student_id = str(student.id)
     if app.final_invoice_id:
-        inv_fin = db.query(Invoice).filter(Invoice.id == app.final_invoice_id).first()
+        inv_fin = db.query(Invoice).filter(Invoice.id == app.final_invoice_id, Invoice.tenant_id == tid).first()
         if inv_fin:
             inv_fin.student_id = str(student.id)
 
-    # Link student.id to issued receipts
+    # Link student.id to existing receipts WITHOUT overwriting provisional receipt
     receipts = db.query(AdmissionReceipt).filter(
         AdmissionReceipt.tenant_id == tid,
         AdmissionReceipt.application_id == app.id,
@@ -1223,6 +1553,120 @@ def enroll_admitted_student(
     for rcp in receipts:
         rcp.student_id = student.id
 
+    # Guarantee a distinct FINAL admission receipt exists upon enrollment
+    final_rcp = next((r for r in receipts if r.fee_category != "PROVISIONAL_APPLICATION"), None)
+    if not final_rcp:
+        final_rcp_num = _generate_receipt_number(db, tid, app.academic_year)
+        final_rcp = AdmissionReceipt(
+            tenant_id=tid,
+            receipt_number=final_rcp_num,
+            application_id=app.id,
+            student_id=student.id,
+            invoice_id=app.final_invoice_id or app.invoice_id,
+            amount_paid=Decimal("0.00"),
+            currency="BDT",
+            payment_method="ENROLLMENT_FINALIZED",
+            transaction_reference=app.application_number,
+            fee_category="FINAL_ADMISSION",
+            receipt_payload={
+                "receipt_type": "FINAL",
+                "status": "ENROLLED",
+                "receipt_number": final_rcp_num,
+                "application_number": app.application_number,
+                "admission_number": adm_num,
+                "student_name": f"{student.first_name} {student.last_name}",
+                "class_name": student.class_name,
+                "section": student.section,
+                "academic_year": student.academic_year,
+                "amount_paid": 0.0,
+                "currency": "BDT",
+                "issued_by_user_id": str(claims.get("user_id")),
+                "issued_at": now.isoformat(),
+                "institution_tenant_id": tid,
+            },
+            issued_by_user_id=str(claims.get("user_id")),
+            issued_at=now,
+        )
+        db.add(final_rcp)
+
+    db.add(AuditLog(
+        tenant_id=tid,
+        timestamp=now,
+        actor_id=str(claims.get("user_id") or "admin"),
+        action_type="admission.student_enrolled",
+        target_entity=app.application_number,
+        risk_level="Low",
+        event_payload={
+            "student_id": str(student.id),
+            "admission_number": adm_num,
+            "guardian_id": str(guardian.id),
+            "final_receipt_number": final_rcp.receipt_number,
+        },
+    ))
+
+    # Capture primitive values BEFORE commit so post-commit hooks never access expired ORM state
+    app_id = app.id
+    student_id = student.id
+    guardian_id = guardian.id
+    student_full_name = f"{student.first_name} {student.last_name}"
+    student_class = student.class_name
+    student_section = student.section
+    final_rcp_number = final_rcp.receipt_number
+    guardian_email = app.guardian_email
+    guardian_name = app.guardian_name
+    actor_user_id = claims.get("user_id")
+
     db.commit()
+    db.refresh(app)
+
+    # 6. Post-commit enrollment confirmation email (outside atomic enrollment transaction)
+    if guardian_email:
+        try:
+            inst = get_institution_profile(db, tid)
+            enqueue_templated_email(
+                db=db,
+                tenant_id=tid,
+                to_email=guardian_email,
+                template_key="admission_enrollment_confirmed",
+                context={
+                    "school_name": inst.name or "School",
+                    "student_name": student_full_name,
+                    "admission_number": adm_num,
+                    "class_name": student_class,
+                    "section": student_section,
+                    "final_receipt_number": final_rcp_number,
+                    "guardian_name": guardian_name,
+                },
+                idempotency_key=f"admission_enrolled:{app_id}",
+                commit=True,
+            )
+        except Exception as exc:
+            db.rollback()
+            logger.warning("Could not enqueue admission enrollment email app=%s: %s", app_id, type(exc).__name__)
+
+    # 7. Provision Student and Guardian IAM accounts AFTER atomic enrollment commit
+    # so an IAM/invitation failure can never roll back the committed student enrollment.
+    try:
+        IdentityService.provision_student_account(
+            db=db,
+            tenant_id=tid,
+            student_id=student_id,
+            created_by_user_id=actor_user_id
+        )
+        IdentityService.provision_guardian_account(
+            db=db,
+            tenant_id=tid,
+            guardian_id=guardian_id,
+            created_by_user_id=actor_user_id
+        )
+    except Exception as exc:
+        db.rollback()
+        logger.warning(
+            "IAM account provisioning deferred during enrollment application=%s student=%s error=%s",
+            app_id,
+            student_id,
+            type(exc).__name__,
+        )
+
     db.refresh(app)
     return app

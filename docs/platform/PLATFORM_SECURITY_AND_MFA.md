@@ -15,11 +15,10 @@ EducationOS operates on a strictly partitioned tenant architecture:
 Platform owner access is strictly decoupled from public registration forms.
 
 ### Bootstrap Command
-To bootstrap or rotate the root owner account:
+To bootstrap or rotate the root owner account (omit `--password` so credentials are entered via hidden prompt and never stored in shell history):
 ```bash
 python -m app.cli.bootstrap_platform_owner \
-  --email owner@educationos.internal \
-  --password "CorrectHorseBatteryStaple99!"
+  --email owner@educationos.internal
 ```
 
 ### Security Safeguards

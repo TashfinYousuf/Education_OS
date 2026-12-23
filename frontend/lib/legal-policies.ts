@@ -9,7 +9,7 @@ export type LegalPolicyStatus =
   | "PUBLISHED";
 
 export interface LegalPolicyRecord {
-  id: "privacy" | "terms" | "refund" | "cancellation";
+  id: "privacy" | "terms" | "refund" | "cancellation" | "payment";
   path: string;
   title: string;
   shortLabel: string;
@@ -65,6 +65,16 @@ export const LEGAL_POLICIES: Record<LegalPolicyRecord["id"], LegalPolicyRecord> 
     title: "Cancellation Policy",
     shortLabel: "Cancellation Policy",
     version: "2.0-draft",
+    status: "PENDING_LEGAL_REVIEW",
+    effectiveDateLabel: "Pending Legal Review & Owner Sign-Off",
+    lastUpdated: "December 2026",
+  },
+  payment: {
+    id: "payment",
+    path: "/legal/payment",
+    title: "Payment Policy",
+    shortLabel: "Payment Policy",
+    version: "1.0-draft",
     status: "PENDING_LEGAL_REVIEW",
     effectiveDateLabel: "Pending Legal Review & Owner Sign-Off",
     lastUpdated: "December 2026",

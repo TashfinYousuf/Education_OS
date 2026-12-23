@@ -529,12 +529,181 @@ def _render_admission_inquiry_admin_alert(ctx: Dict[str, Any]) -> RenderedEmailT
     )
 
 
+def _render_admission_provisional_receipt(ctx: Dict[str, Any]) -> RenderedEmailTemplate:
+    school = ctx.get("school_name") or "EducationOS Institution"
+    app_no = ctx.get("application_number") or "N/A"
+    receipt_no = ctx.get("provisional_receipt_number") or "PROVISIONAL"
+    student_name = ctx.get("student_name") or "Student"
+    class_name = ctx.get("class_name") or "N/A"
+    academic_year = ctx.get("academic_year") or ""
+    guardian_name = ctx.get("guardian_name") or "Guardian"
+
+    subject = prevent_header_injection(
+        f"Provisional Admission Receipt ({receipt_no}) — {school}",
+        "subject",
+    )
+    body = (
+        f"<h2 style='margin:0 0 12px;font-size:20px;color:#0f172a;'>Application Received — Provisional Receipt</h2>"
+        f"<p>Dear {_esc(guardian_name)}, we received the admission application for <strong>{_esc(student_name)}</strong> at <strong>{_esc(school)}</strong>.</p>"
+        f"<table role='presentation' cellspacing='0' cellpadding='6' style='width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;'>"
+        f"<tr><td><strong>Provisional Receipt</strong></td><td style='font-family:monospace;font-weight:700;'>{_esc(receipt_no)}</td></tr>"
+        f"<tr><td><strong>Application Reference</strong></td><td style='font-family:monospace;font-weight:700;'>{_esc(app_no)}</td></tr>"
+        f"<tr><td><strong>Student Name</strong></td><td>{_esc(student_name)}</td></tr>"
+        f"<tr><td><strong>Applying Class</strong></td><td>{_esc(class_name)} ({_esc(academic_year)})</td></tr>"
+        f"<tr><td><strong>Status</strong></td><td>Pending Payment &amp; Office Verification</td></tr>"
+        f"</table>"
+        f"<p style='margin:14px 0 0;font-size:13px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px;'>"
+        f"<strong>Important:</strong> This is a provisional receipt confirming application submission only. Admission is NOT finalized until payment and documents are verified and approved by the school office.</p>"
+    )
+    text = (
+        f"Provisional Admission Receipt — {school}\n"
+        f"Provisional Receipt: {receipt_no}\n"
+        f"Application Reference: {app_no}\n"
+        f"Student: {student_name}\n"
+        f"Class: {class_name} ({academic_year})\n"
+        f"Status: Pending Payment & Office Verification\n\n"
+        f"Important: This is a provisional receipt only. Admission is NOT finalized until verified and approved by the school.\n"
+    )
+    return RenderedEmailTemplate(
+        template_key="admission_provisional_receipt",
+        category=EmailCategory.TRANSACTIONAL,
+        from_email=resolve_sender_for_category(EmailCategory.TRANSACTIONAL),
+        subject=subject,
+        html_body=_wrap_html(subject, "Provisional Receipt", "#d97706", body),
+        text_body=text,
+    )
+
+
+def _render_admission_payment_verified(ctx: Dict[str, Any]) -> RenderedEmailTemplate:
+    school = ctx.get("school_name") or "EducationOS Institution"
+    app_no = ctx.get("application_number") or "N/A"
+    receipt_no = ctx.get("receipt_number") or "N/A"
+    amount = ctx.get("amount") or "0.00"
+    currency = ctx.get("currency") or "BDT"
+    payment_method = ctx.get("payment_method") or "Office Counter"
+    guardian_name = ctx.get("guardian_name") or "Guardian"
+
+    subject = prevent_header_injection(
+        f"Admission Payment Verified ({receipt_no}) — {school}",
+        "subject",
+    )
+    body = (
+        f"<h2 style='margin:0 0 12px;font-size:20px;color:#0f172a;'>Admission Payment Verified</h2>"
+        f"<p>Dear {_esc(guardian_name)}, your admission payment for <strong>{_esc(school)}</strong> has been verified by the institution.</p>"
+        f"<table role='presentation' cellspacing='0' cellpadding='6' style='width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;'>"
+        f"<tr><td><strong>Receipt Number</strong></td><td style='font-family:monospace;font-weight:700;'>{_esc(receipt_no)}</td></tr>"
+        f"<tr><td><strong>Application Reference</strong></td><td style='font-family:monospace;'>{_esc(app_no)}</td></tr>"
+        f"<tr><td><strong>Verified Amount</strong></td><td>{_esc(currency)} {_esc(amount)}</td></tr>"
+        f"<tr><td><strong>Payment Method</strong></td><td>{_esc(payment_method)}</td></tr>"
+        f"</table>"
+    )
+    text = (
+        f"Admission Payment Verified — {school}\n"
+        f"Receipt Number: {receipt_no}\n"
+        f"Application Reference: {app_no}\n"
+        f"Amount: {currency} {amount}\n"
+        f"Payment Method: {payment_method}\n"
+    )
+    return RenderedEmailTemplate(
+        template_key="admission_payment_verified",
+        category=EmailCategory.BILLING,
+        from_email=resolve_sender_for_category(EmailCategory.BILLING),
+        subject=subject,
+        html_body=_wrap_html(subject, "Payment Verified", "#059669", body),
+        text_body=text,
+    )
+
+
+def _render_admission_enrollment_confirmed(ctx: Dict[str, Any]) -> RenderedEmailTemplate:
+    school = ctx.get("school_name") or "EducationOS Institution"
+    student_name = ctx.get("student_name") or "Student"
+    admission_no = ctx.get("admission_number") or "N/A"
+    class_name = ctx.get("class_name") or "N/A"
+    section = ctx.get("section") or "A"
+    final_receipt_no = ctx.get("final_receipt_number") or "N/A"
+    guardian_name = ctx.get("guardian_name") or "Guardian"
+
+    subject = prevent_header_injection(
+        f"Enrollment Confirmed ({admission_no}) — {school}",
+        "subject",
+    )
+    body = (
+        f"<h2 style='margin:0 0 12px;font-size:20px;color:#0f172a;'>Official Enrollment Confirmed</h2>"
+        f"<p>Dear {_esc(guardian_name)}, <strong>{_esc(student_name)}</strong> has been officially enrolled at <strong>{_esc(school)}</strong>.</p>"
+        f"<table role='presentation' cellspacing='0' cellpadding='6' style='width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;'>"
+        f"<tr><td><strong>Admission Number</strong></td><td style='font-family:monospace;font-weight:700;'>{_esc(admission_no)}</td></tr>"
+        f"<tr><td><strong>Class / Section</strong></td><td>{_esc(class_name)} — {_esc(section)}</td></tr>"
+        f"<tr><td><strong>Final Receipt</strong></td><td style='font-family:monospace;'>{_esc(final_receipt_no)}</td></tr>"
+        f"</table>"
+    )
+    text = (
+        f"Official Enrollment Confirmed — {school}\n"
+        f"Student: {student_name}\n"
+        f"Admission Number: {admission_no}\n"
+        f"Class / Section: {class_name} - {section}\n"
+        f"Final Receipt: {final_receipt_no}\n"
+    )
+    return RenderedEmailTemplate(
+        template_key="admission_enrollment_confirmed",
+        category=EmailCategory.TRANSACTIONAL,
+        from_email=resolve_sender_for_category(EmailCategory.TRANSACTIONAL),
+        subject=subject,
+        html_body=_wrap_html(subject, "Enrolled", "#059669", body),
+        text_body=text,
+    )
+
+
+def _render_platform_owner_critical_alert(ctx: Dict[str, Any]) -> RenderedEmailTemplate:
+    severity = str(ctx.get("severity") or "IMPORTANT").upper()
+    event_type = ctx.get("event_type") or "platform.alert"
+    title = ctx.get("title") or "Important Platform Alert"
+    detail = ctx.get("detail") or ""
+    tenant_id = ctx.get("tenant_id") or "platform"
+    timestamp_dhaka = ctx.get("timestamp_dhaka") or ""
+    badge_color = "#dc2626" if severity == "CRITICAL" else "#d97706"
+
+    subject = prevent_header_injection(
+        f"[{severity}] EducationOS Alert: {title}",
+        "subject",
+    )
+    body = (
+        f"<h2 style='margin:0 0 12px;font-size:20px;color:#0f172a;'>{_esc(title)}</h2>"
+        f"<table role='presentation' cellspacing='0' cellpadding='6' style='width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;'>"
+        f"<tr><td><strong>Severity</strong></td><td>{_esc(severity)}</td></tr>"
+        f"<tr><td><strong>Event Type</strong></td><td style='font-family:monospace;'>{_esc(event_type)}</td></tr>"
+        f"<tr><td><strong>Scope / Tenant</strong></td><td style='font-family:monospace;'>{_esc(tenant_id)}</td></tr>"
+        f"<tr><td><strong>Time (Asia/Dhaka)</strong></td><td>{_esc(timestamp_dhaka)}</td></tr>"
+        f"</table>"
+        f"<p style='margin:16px 0 0;white-space:pre-wrap;color:#1f2937;'>{_esc(detail)}</p>"
+        f"<p style='margin:16px 0 0;font-size:12px;color:#64748b;'>Primary owner support identity: admin@educationosbd.com &bull; +8801705587837</p>"
+    )
+    text = (
+        f"[{severity}] EducationOS Alert: {title}\n"
+        f"Event: {event_type}\n"
+        f"Tenant: {tenant_id}\n"
+        f"Time (Asia/Dhaka): {timestamp_dhaka}\n\n"
+        f"{detail}\n"
+    )
+    return RenderedEmailTemplate(
+        template_key="platform_owner_critical_alert",
+        category=EmailCategory.SECURITY,
+        from_email=resolve_sender_for_category(EmailCategory.SECURITY),
+        subject=subject,
+        html_body=_wrap_html(subject, severity, badge_color, body),
+        text_body=text,
+    )
+
+
 TEMPLATE_REGISTRY: Dict[str, TemplateSpec] = {
     "account_invitation": TemplateSpec("account_invitation", EmailCategory.TRANSACTIONAL, _render_account_invitation),
     "school_registration_confirmation": TemplateSpec("school_registration_confirmation", EmailCategory.TRANSACTIONAL, _render_school_registration),
     "teacher_invitation": TemplateSpec("teacher_invitation", EmailCategory.TRANSACTIONAL, _render_teacher_invitation),
     "student_invitation": TemplateSpec("student_invitation", EmailCategory.TRANSACTIONAL, _render_student_invitation),
     "admission_inquiry_admin_alert": TemplateSpec("admission_inquiry_admin_alert", EmailCategory.TRANSACTIONAL, _render_admission_inquiry_admin_alert),
+    "admission_provisional_receipt": TemplateSpec("admission_provisional_receipt", EmailCategory.TRANSACTIONAL, _render_admission_provisional_receipt),
+    "admission_payment_verified": TemplateSpec("admission_payment_verified", EmailCategory.BILLING, _render_admission_payment_verified),
+    "admission_enrollment_confirmed": TemplateSpec("admission_enrollment_confirmed", EmailCategory.TRANSACTIONAL, _render_admission_enrollment_confirmed),
+    "platform_owner_critical_alert": TemplateSpec("platform_owner_critical_alert", EmailCategory.SECURITY, _render_platform_owner_critical_alert),
     "password_recovery": TemplateSpec("password_recovery", EmailCategory.SECURITY, _render_password_recovery),
     "email_verification": TemplateSpec("email_verification", EmailCategory.SECURITY, _render_email_verification),
     "security_alert": TemplateSpec("security_alert", EmailCategory.SECURITY, _render_security_alert),
@@ -552,6 +721,10 @@ RESEND_ALIAS_MAP: Dict[str, Optional[str]] = {
     "teacher_invitation": "account-invitation",
     "student_invitation": "account-invitation",
     "admission_inquiry_admin_alert": None,
+    "admission_provisional_receipt": None,
+    "admission_payment_verified": None,
+    "admission_enrollment_confirmed": None,
+    "platform_owner_critical_alert": None,
     "payment_receipt": "payment-receipt",
     "subscription_confirmation": "subscription-invoice",
     "invoice_notification": "subscription-invoice",
@@ -571,7 +744,7 @@ def _build_resend_variables(template_key: str, ctx: Dict[str, Any]) -> Dict[str,
     app_url = (os.getenv("APP_PUBLIC_URL") or "https://www.educationosbd.com").rstrip("/")
     variables: Dict[str, Any] = {
         "app_url": app_url,
-        "support_email": "support@educationosbd.com",
+        "support_email": "admin@educationosbd.com",
         "admin_email": "admin@educationosbd.com",
     }
     url_keys = {"activation_url", "dashboard_url", "billing_url", "cta_url", "unsubscribe_url"}

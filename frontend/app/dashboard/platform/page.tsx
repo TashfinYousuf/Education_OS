@@ -70,13 +70,95 @@ interface PaymentClaim {
   review_notes: string | null;
 }
 
+interface OwnerOverview {
+  tenants: { total: number; active: number; inactive: number };
+  subscriptions: {
+    active: number;
+    trialing: number;
+    suspended: number;
+    pending_payments: number;
+    verified_revenue_bdt: number;
+    paid_invoices: number;
+  };
+  platform_academics: { active_students: number; total_teachers: number };
+  admissions: { total_applications: number; payment_under_review: number; enrolled: number };
+  feedback: { total_tickets: number; open_tickets: number; critical_open_tickets: number };
+  notifications: { email_outbox: Record<string, number> };
+  metadata?: { source_tables?: string[]; degraded?: string[] };
+}
+
+interface TenantAdmissionActivity {
+  tenant_id: string;
+  school_name: string;
+  slug: string | null;
+  total_applications: number;
+  submitted_or_review: number;
+  payment_under_review: number;
+  approved: number;
+  enrolled: number;
+}
+
+interface FeedbackTicket {
+  ticket_id: string;
+  category: string;
+  severity: string;
+  status: string;
+  subject: string;
+  message: string;
+  reporter_name: string;
+  reporter_contact: string;
+  tenant_slug?: string | null;
+  resolution_notes?: string | null;
+  created_at?: string | null;
+}
+
+interface SupportConfig {
+  platform_name: string;
+  support_email: string;
+  support_phone: string;
+  whatsapp_number: string;
+  office_address: string | null;
+  support_hours: string;
+  alert_email: string;
+  important_alerts_only: boolean;
+}
+
+interface OutboxLogItem {
+  id: string;
+  tenant_id: string;
+  recipient: string;
+  subject: string;
+  status: string;
+  provider?: string | null;
+  retry_count: number;
+  error_message?: string | null;
+  important_owner_alert: boolean;
+  created_at?: string | null;
+}
+
 export default function PlatformOperationsPage() {
   const router = useRouter();
   const { language } = useLanguage();
 
   const [authorized, setAuthorized] = useState(false);
-  const [activeTab, setActiveTab] = useState<"tenants" | "payments" | "system">("tenants");
+  const [accessDenied, setAccessDenied] = useState(false);
+  const [activeTab, setActiveTab] = useState<"tenants" | "payments" | "analytics" | "feedback" | "support" | "system">("tenants");
   const [stats, setStats] = useState<PlatformStats | null>(null);
+  const [ownerOverview, setOwnerOverview] = useState<OwnerOverview | null>(null);
+  const [admissionActivity, setAdmissionActivity] = useState<TenantAdmissionActivity[]>([]);
+  const [feedbackItems, setFeedbackItems] = useState<FeedbackTicket[]>([]);
+  const [outboxLogs, setOutboxLogs] = useState<OutboxLogItem[]>([]);
+  const [supportConfig, setSupportConfig] = useState<SupportConfig>({
+    platform_name: "EducationOS",
+    support_email: "admin@educationosbd.com",
+    support_phone: "+8801705587837",
+    whatsapp_number: "+8801705587837",
+    office_address: "",
+    support_hours: "Saturday - Thursday, 9:00 AM - 6:00 PM (Asia/Dhaka)",
+    alert_email: "admin@educationosbd.com",
+    important_alerts_only: true,
+  });
+  const [savingSupport, setSavingSupport] = useState(false);
   const [systemHealth, setSystemHealth] = useState<any>(null);
   const [tenants, setTenants] = useState<TenantItem[]>([]);
   const [payments, setPayments] = useState<PaymentClaim[]>([]);
@@ -105,11 +187,24 @@ export default function PlatformOperationsPage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [statsRes, dirRes, pmtRes, healthRes] = await Promise.all([
+      // Server-side authorization probe: never rely solely on client localStorage
+      const authProbe = await fetchWithTenant("/api/v1/platform/owner/overview");
+      if (authProbe.status === 401 || authProbe.status === 403) {
+        setAccessDenied(true);
+        setAuthorized(false);
+        return;
+      }
+      const ownerData = authProbe.ok ? ((await authProbe.json()) as OwnerOverview) : null;
+
+      const [statsRes, dirRes, pmtRes, healthRes, admRes, fbkRes, notifRes, supRes] = await Promise.all([
         safeFetch<PlatformStats>("/api/v1/tenants/overview/stats"),
         safeFetch<TenantItem[]>("/api/v1/tenants/directory"),
         safeFetch<{ payments: PaymentClaim[] }>("/api/v1/billing/admin/payments"),
         safeFetch<any>("/api/v1/health"),
+        safeFetch<{ items: TenantAdmissionActivity[] }>("/api/v1/platform/owner/admissions"),
+        safeFetch<{ items: FeedbackTicket[] }>("/api/v1/platform/owner/feedback"),
+        safeFetch<{ items: OutboxLogItem[] }>("/api/v1/platform/owner/notifications?limit=25"),
+        safeFetch<SupportConfig>("/api/v1/platform/owner/support-config"),
       ]);
 
       if (statsRes.data) {
@@ -123,6 +218,24 @@ export default function PlatformOperationsPage() {
       }
       if (healthRes.data) {
         setSystemHealth(healthRes.data);
+      }
+      if (ownerData) {
+        setOwnerOverview(ownerData);
+      }
+      if (admRes.data && Array.isArray(admRes.data.items)) {
+        setAdmissionActivity(admRes.data.items);
+      }
+      if (fbkRes.data && Array.isArray(fbkRes.data.items)) {
+        setFeedbackItems(fbkRes.data.items);
+      }
+      if (notifRes.data && Array.isArray(notifRes.data.items)) {
+        setOutboxLogs(notifRes.data.items);
+      }
+      if (supRes.data) {
+        setSupportConfig({
+          ...supRes.data,
+          office_address: supRes.data.office_address || "",
+        });
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to load platform data";
@@ -250,6 +363,62 @@ export default function PlatformOperationsPage() {
     );
   });
 
+  const handleSaveSupportConfig = async () => {
+    setSavingSupport(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetchWithTenant("/api/v1/platform/owner/support-config", {
+        method: "PUT",
+        body: JSON.stringify({
+          ...supportConfig,
+          office_address: supportConfig.office_address?.trim() || null,
+        }),
+      });
+      if (res.ok) {
+        setSuccessMsg("Platform support configuration saved.");
+        fetchPlatformData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setErrorMsg(typeof err.detail === "string" ? err.detail : "Failed to save support configuration.");
+      }
+    } finally {
+      setSavingSupport(false);
+    }
+  };
+
+  const handleUpdateTicketStatus = async (ticketId: string, nextStatus: string) => {
+    const res = await fetchWithTenant(`/api/v1/platform/owner/feedback/${ticketId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: nextStatus }),
+    });
+    if (res.ok) {
+      setSuccessMsg(`Ticket ${ticketId} marked ${nextStatus}.`);
+      fetchPlatformData();
+    } else {
+      setErrorMsg("Failed to update ticket status.");
+    }
+  };
+
+  if (accessDenied) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-black p-4">
+        <div className="max-w-md rounded-2xl border border-red-200 bg-white dark:bg-gray-900 p-8 text-center space-y-3">
+          <AlertTriangle className="mx-auto h-10 w-10 text-red-500" />
+          <h2 className="text-lg font-bold">Access Denied</h2>
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            Platform Owner Control Center requires verified superadmin authorization on the server.
+          </p>
+          <button
+            onClick={() => router.replace("/dashboard")}
+            className="px-4 py-2 rounded-xl bg-gray-900 text-white text-sm font-semibold"
+          >
+            Return to Dashboard
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!authorized) {
     return (
       <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-black p-4">
@@ -349,7 +518,7 @@ export default function PlatformOperationsPage() {
           <div className="mt-2 text-2xl font-black text-amber-600 dark:text-amber-400">
             {stats ? stats.trialing_subscriptions : "—"}
           </div>
-          <div className="mt-1 text-xs text-gray-500">14-Day Pilot Active</div>
+          <div className="mt-1 text-xs text-gray-500">Trial Subscriptions Active</div>
         </div>
 
         <div className="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 shadow-xs">
@@ -416,6 +585,51 @@ export default function PlatformOperationsPage() {
         </button>
 
         <button
+          onClick={() => setActiveTab("analytics")}
+          className={`pb-3 relative transition flex items-center gap-2 whitespace-nowrap ${
+            activeTab === "analytics"
+              ? "text-blue-600 dark:text-blue-400 font-bold"
+              : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+          }`}
+        >
+          <Activity className="h-4 w-4" />
+          Analytics &amp; Admissions
+          {activeTab === "analytics" && (
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400" />
+          )}
+        </button>
+
+        <button
+          onClick={() => setActiveTab("feedback")}
+          className={`pb-3 relative transition flex items-center gap-2 whitespace-nowrap ${
+            activeTab === "feedback"
+              ? "text-blue-600 dark:text-blue-400 font-bold"
+              : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+          }`}
+        >
+          <AlertTriangle className="h-4 w-4" />
+          Feedback &amp; Complaints ({feedbackItems.length})
+          {activeTab === "feedback" && (
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400" />
+          )}
+        </button>
+
+        <button
+          onClick={() => setActiveTab("support")}
+          className={`pb-3 relative transition flex items-center gap-2 whitespace-nowrap ${
+            activeTab === "support"
+              ? "text-blue-600 dark:text-blue-400 font-bold"
+              : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+          }`}
+        >
+          <Mail className="h-4 w-4" />
+          Support &amp; Alerts
+          {activeTab === "support" && (
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400" />
+          )}
+        </button>
+
+        <button
           onClick={() => setActiveTab("system")}
           className={`pb-3 relative transition flex items-center gap-2 ${
             activeTab === "system"
@@ -425,7 +639,232 @@ export default function PlatformOperationsPage() {
         >
           <Server className="h-4 w-4" />
           System Health & Pipeline
-          {activeTab === "system" && (
+          {/* TAB: SOURCE-BACKED ANALYTICS & ADMISSIONS */}
+      {activeTab === "analytics" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+              <div className="text-xs font-semibold text-gray-500 uppercase">Verified Revenue</div>
+              <div className="mt-1 text-2xl font-black text-emerald-600">
+                ৳{(ownerOverview?.subscriptions.verified_revenue_bdt ?? 0).toLocaleString()}
+              </div>
+              <div className="text-xs text-gray-500">{ownerOverview?.subscriptions.paid_invoices ?? 0} paid invoices</div>
+            </div>
+            <div className="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+              <div className="text-xs font-semibold text-gray-500 uppercase">Active Students</div>
+              <div className="mt-1 text-2xl font-black">{ownerOverview?.platform_academics.active_students ?? 0}</div>
+              <div className="text-xs text-gray-500">Across {ownerOverview?.tenants.total ?? 0} institutions</div>
+            </div>
+            <div className="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+              <div className="text-xs font-semibold text-gray-500 uppercase">Admission Apps</div>
+              <div className="mt-1 text-2xl font-black">{ownerOverview?.admissions.total_applications ?? 0}</div>
+              <div className="text-xs text-gray-500">{ownerOverview?.admissions.payment_under_review ?? 0} payment review</div>
+            </div>
+            <div className="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+              <div className="text-xs font-semibold text-gray-500 uppercase">Total Teachers</div>
+              <div className="mt-1 text-2xl font-black">{ownerOverview?.platform_academics.total_teachers ?? 0}</div>
+              <div className="text-xs text-gray-500">Source: DB tables (no PII)</div>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-gray-50 dark:bg-gray-800/50 text-xs uppercase tracking-wider text-gray-500 border-b border-gray-200 dark:border-gray-800">
+                <tr>
+                  <th className="px-5 py-3 font-bold">Institution</th>
+                  <th className="px-5 py-3 font-bold">Total Apps</th>
+                  <th className="px-5 py-3 font-bold">Submitted/Review</th>
+                  <th className="px-5 py-3 font-bold">Payment Review</th>
+                  <th className="px-5 py-3 font-bold">Approved</th>
+                  <th className="px-5 py-3 font-bold">Enrolled</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                {admissionActivity.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-8 text-center text-gray-500">
+                      No tenant admission records found yet.
+                    </td>
+                  </tr>
+                ) : (
+                  admissionActivity.map((row) => (
+                    <tr key={row.tenant_id}>
+                      <td className="px-5 py-3 font-semibold">{row.school_name}</td>
+                      <td className="px-5 py-3">{row.total_applications}</td>
+                      <td className="px-5 py-3">{row.submitted_or_review}</td>
+                      <td className="px-5 py-3 text-amber-600 font-semibold">{row.payment_under_review}</td>
+                      <td className="px-5 py-3 text-blue-600">{row.approved}</td>
+                      <td className="px-5 py-3 text-emerald-600 font-semibold">{row.enrolled}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+          {ownerOverview?.metadata?.source_tables && (
+            <p className="text-xs text-gray-500">
+              Verified source tables: {ownerOverview.metadata.source_tables.join(", ")}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* TAB: FEEDBACK & COMPLAINTS */}
+      {activeTab === "feedback" && (
+        <div className="overflow-x-auto rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-gray-50 dark:bg-gray-800/50 text-xs uppercase tracking-wider text-gray-500 border-b border-gray-200 dark:border-gray-800">
+              <tr>
+                <th className="px-5 py-3 font-bold">Ticket</th>
+                <th className="px-5 py-3 font-bold">Category / Severity</th>
+                <th className="px-5 py-3 font-bold">Subject</th>
+                <th className="px-5 py-3 font-bold">Reporter</th>
+                <th className="px-5 py-3 font-bold">Status</th>
+                <th className="px-5 py-3 font-bold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+              {feedbackItems.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-8 text-center text-gray-500">
+                    No feedback or complaint tickets submitted.
+                  </td>
+                </tr>
+              ) : (
+                feedbackItems.map((t) => (
+                  <tr key={t.ticket_id}>
+                    <td className="px-5 py-3 font-mono text-xs font-bold">{t.ticket_id}</td>
+                    <td className="px-5 py-3 text-xs">
+                      <div className="font-semibold">{t.category}</div>
+                      <div className={t.severity === "CRITICAL" ? "text-red-600 font-bold" : "text-gray-500"}>{t.severity}</div>
+                    </td>
+                    <td className="px-5 py-3">
+                      <div className="font-semibold">{t.subject}</div>
+                      <div className="text-xs text-gray-500 line-clamp-2">{t.message}</div>
+                    </td>
+                    <td className="px-5 py-3 text-xs">
+                      <div>{t.reporter_name}</div>
+                      <div className="text-gray-500">{t.reporter_contact}</div>
+                    </td>
+                    <td className="px-5 py-3 text-xs font-bold">{t.status}</td>
+                    <td className="px-5 py-3 text-right space-x-2 whitespace-nowrap">
+                      {t.status !== "IN_REVIEW" && t.status !== "CLOSED" && (
+                        <button onClick={() => handleUpdateTicketStatus(t.ticket_id, "IN_REVIEW")} className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-semibold">
+                          Review
+                        </button>
+                      )}
+                      {t.status !== "RESOLVED" && t.status !== "CLOSED" && (
+                        <button onClick={() => handleUpdateTicketStatus(t.ticket_id, "RESOLVED")} className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 text-xs font-semibold">
+                          Resolve
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* TAB: SUPPORT CONFIG & ALERTS */}
+      {activeTab === "support" && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-4">
+            <h3 className="text-base font-bold">Owner-Controlled Public Support Profile</h3>
+            <div className="space-y-3 text-sm">
+              <label className="block">
+                <span className="text-xs font-semibold text-gray-500">Primary Support Email</span>
+                <input
+                  value={supportConfig.support_email}
+                  onChange={(e) => setSupportConfig({ ...supportConfig, support_email: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs font-semibold text-gray-500">Support Phone / WhatsApp</span>
+                <input
+                  value={supportConfig.support_phone}
+                  onChange={(e) => setSupportConfig({ ...supportConfig, support_phone: e.target.value, whatsapp_number: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs font-semibold text-gray-500">Critical Alert Email</span>
+                <input
+                  value={supportConfig.alert_email}
+                  onChange={(e) => setSupportConfig({ ...supportConfig, alert_email: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs font-semibold text-gray-500">Postal Address (leave blank until owner-verified)</span>
+                <input
+                  value={supportConfig.office_address || ""}
+                  onChange={(e) => setSupportConfig({ ...supportConfig, office_address: e.target.value })}
+                  placeholder="Optional verified office address"
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs font-semibold text-gray-500">Support Hours</span>
+                <input
+                  value={supportConfig.support_hours}
+                  onChange={(e) => setSupportConfig({ ...supportConfig, support_hours: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
+                />
+              </label>
+              <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+                <input
+                  type="checkbox"
+                  checked={supportConfig.important_alerts_only}
+                  onChange={(e) => setSupportConfig({ ...supportConfig, important_alerts_only: e.target.checked })}
+                />
+                Forward important &amp; critical alerts only (never forward ordinary emails)
+              </label>
+              <button
+                onClick={handleSaveSupportConfig}
+                disabled={savingSupport}
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-50"
+              >
+                {savingSupport ? "Saving..." : "Save Support Configuration"}
+              </button>
+            </div>
+          </div>
+
+          <div className="p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-4">
+            <h3 className="text-base font-bold">Email Outbox &amp; Alert Delivery Logs</h3>
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              {Object.entries(ownerOverview?.notifications.email_outbox || {}).map(([k, v]) => (
+                <div key={k} className="rounded-xl bg-gray-50 dark:bg-gray-800 p-2.5">
+                  <div className="text-gray-500">{k}</div>
+                  <div className="text-base font-bold">{v}</div>
+                </div>
+              ))}
+            </div>
+            <div className="max-h-72 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800 text-xs">
+              {outboxLogs.length === 0 ? (
+                <p className="py-6 text-center text-gray-500">No email outbox records yet.</p>
+              ) : (
+                outboxLogs.map((log) => (
+                  <div key={log.id} className="py-2.5 space-y-0.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold truncate">{log.subject || "(no subject)"}</span>
+                      <span className={`px-2 py-0.5 rounded-full font-bold ${log.status === "FAILED" || log.status === "DEAD_LETTER" ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>
+                        {log.status}
+                      </span>
+                    </div>
+                    <div className="text-gray-500">{log.recipient} {log.important_owner_alert ? "· IMPORTANT ALERT" : ""}</div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: SYSTEM HEALTH */}
+      {activeTab === "system" && (
             <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400" />
           )}
         </button>
@@ -652,6 +1091,231 @@ export default function PlatformOperationsPage() {
       )}
 
       {/* TAB 3: SYSTEM HEALTH & RAG PIPELINE */}
+      {/* TAB: SOURCE-BACKED ANALYTICS & ADMISSIONS */}
+      {activeTab === "analytics" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+              <div className="text-xs font-semibold text-gray-500 uppercase">Verified Revenue</div>
+              <div className="mt-1 text-2xl font-black text-emerald-600">
+                ৳{(ownerOverview?.subscriptions.verified_revenue_bdt ?? 0).toLocaleString()}
+              </div>
+              <div className="text-xs text-gray-500">{ownerOverview?.subscriptions.paid_invoices ?? 0} paid invoices</div>
+            </div>
+            <div className="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+              <div className="text-xs font-semibold text-gray-500 uppercase">Active Students</div>
+              <div className="mt-1 text-2xl font-black">{ownerOverview?.platform_academics.active_students ?? 0}</div>
+              <div className="text-xs text-gray-500">Across {ownerOverview?.tenants.total ?? 0} institutions</div>
+            </div>
+            <div className="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+              <div className="text-xs font-semibold text-gray-500 uppercase">Admission Apps</div>
+              <div className="mt-1 text-2xl font-black">{ownerOverview?.admissions.total_applications ?? 0}</div>
+              <div className="text-xs text-gray-500">{ownerOverview?.admissions.payment_under_review ?? 0} payment review</div>
+            </div>
+            <div className="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+              <div className="text-xs font-semibold text-gray-500 uppercase">Total Teachers</div>
+              <div className="mt-1 text-2xl font-black">{ownerOverview?.platform_academics.total_teachers ?? 0}</div>
+              <div className="text-xs text-gray-500">Source: DB tables (no PII)</div>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-gray-50 dark:bg-gray-800/50 text-xs uppercase tracking-wider text-gray-500 border-b border-gray-200 dark:border-gray-800">
+                <tr>
+                  <th className="px-5 py-3 font-bold">Institution</th>
+                  <th className="px-5 py-3 font-bold">Total Apps</th>
+                  <th className="px-5 py-3 font-bold">Submitted/Review</th>
+                  <th className="px-5 py-3 font-bold">Payment Review</th>
+                  <th className="px-5 py-3 font-bold">Approved</th>
+                  <th className="px-5 py-3 font-bold">Enrolled</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                {admissionActivity.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-8 text-center text-gray-500">
+                      No tenant admission records found yet.
+                    </td>
+                  </tr>
+                ) : (
+                  admissionActivity.map((row) => (
+                    <tr key={row.tenant_id}>
+                      <td className="px-5 py-3 font-semibold">{row.school_name}</td>
+                      <td className="px-5 py-3">{row.total_applications}</td>
+                      <td className="px-5 py-3">{row.submitted_or_review}</td>
+                      <td className="px-5 py-3 text-amber-600 font-semibold">{row.payment_under_review}</td>
+                      <td className="px-5 py-3 text-blue-600">{row.approved}</td>
+                      <td className="px-5 py-3 text-emerald-600 font-semibold">{row.enrolled}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+          {ownerOverview?.metadata?.source_tables && (
+            <p className="text-xs text-gray-500">
+              Verified source tables: {ownerOverview.metadata.source_tables.join(", ")}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* TAB: FEEDBACK & COMPLAINTS */}
+      {activeTab === "feedback" && (
+        <div className="overflow-x-auto rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-gray-50 dark:bg-gray-800/50 text-xs uppercase tracking-wider text-gray-500 border-b border-gray-200 dark:border-gray-800">
+              <tr>
+                <th className="px-5 py-3 font-bold">Ticket</th>
+                <th className="px-5 py-3 font-bold">Category / Severity</th>
+                <th className="px-5 py-3 font-bold">Subject</th>
+                <th className="px-5 py-3 font-bold">Reporter</th>
+                <th className="px-5 py-3 font-bold">Status</th>
+                <th className="px-5 py-3 font-bold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+              {feedbackItems.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-8 text-center text-gray-500">
+                    No feedback or complaint tickets submitted.
+                  </td>
+                </tr>
+              ) : (
+                feedbackItems.map((t) => (
+                  <tr key={t.ticket_id}>
+                    <td className="px-5 py-3 font-mono text-xs font-bold">{t.ticket_id}</td>
+                    <td className="px-5 py-3 text-xs">
+                      <div className="font-semibold">{t.category}</div>
+                      <div className={t.severity === "CRITICAL" ? "text-red-600 font-bold" : "text-gray-500"}>{t.severity}</div>
+                    </td>
+                    <td className="px-5 py-3">
+                      <div className="font-semibold">{t.subject}</div>
+                      <div className="text-xs text-gray-500 line-clamp-2">{t.message}</div>
+                    </td>
+                    <td className="px-5 py-3 text-xs">
+                      <div>{t.reporter_name}</div>
+                      <div className="text-gray-500">{t.reporter_contact}</div>
+                    </td>
+                    <td className="px-5 py-3 text-xs font-bold">{t.status}</td>
+                    <td className="px-5 py-3 text-right space-x-2 whitespace-nowrap">
+                      {t.status !== "IN_REVIEW" && t.status !== "CLOSED" && (
+                        <button onClick={() => handleUpdateTicketStatus(t.ticket_id, "IN_REVIEW")} className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-semibold">
+                          Review
+                        </button>
+                      )}
+                      {t.status !== "RESOLVED" && t.status !== "CLOSED" && (
+                        <button onClick={() => handleUpdateTicketStatus(t.ticket_id, "RESOLVED")} className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 text-xs font-semibold">
+                          Resolve
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* TAB: SUPPORT CONFIG & ALERTS */}
+      {activeTab === "support" && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-4">
+            <h3 className="text-base font-bold">Owner-Controlled Public Support Profile</h3>
+            <div className="space-y-3 text-sm">
+              <label className="block">
+                <span className="text-xs font-semibold text-gray-500">Primary Support Email</span>
+                <input
+                  value={supportConfig.support_email}
+                  onChange={(e) => setSupportConfig({ ...supportConfig, support_email: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs font-semibold text-gray-500">Support Phone / WhatsApp</span>
+                <input
+                  value={supportConfig.support_phone}
+                  onChange={(e) => setSupportConfig({ ...supportConfig, support_phone: e.target.value, whatsapp_number: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs font-semibold text-gray-500">Critical Alert Email</span>
+                <input
+                  value={supportConfig.alert_email}
+                  onChange={(e) => setSupportConfig({ ...supportConfig, alert_email: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs font-semibold text-gray-500">Postal Address (leave blank until owner-verified)</span>
+                <input
+                  value={supportConfig.office_address || ""}
+                  onChange={(e) => setSupportConfig({ ...supportConfig, office_address: e.target.value })}
+                  placeholder="Optional verified office address"
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs font-semibold text-gray-500">Support Hours</span>
+                <input
+                  value={supportConfig.support_hours}
+                  onChange={(e) => setSupportConfig({ ...supportConfig, support_hours: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
+                />
+              </label>
+              <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+                <input
+                  type="checkbox"
+                  checked={supportConfig.important_alerts_only}
+                  onChange={(e) => setSupportConfig({ ...supportConfig, important_alerts_only: e.target.checked })}
+                />
+                Forward important &amp; critical alerts only (never forward ordinary emails)
+              </label>
+              <button
+                onClick={handleSaveSupportConfig}
+                disabled={savingSupport}
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-50"
+              >
+                {savingSupport ? "Saving..." : "Save Support Configuration"}
+              </button>
+            </div>
+          </div>
+
+          <div className="p-5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-4">
+            <h3 className="text-base font-bold">Email Outbox &amp; Alert Delivery Logs</h3>
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              {Object.entries(ownerOverview?.notifications.email_outbox || {}).map(([k, v]) => (
+                <div key={k} className="rounded-xl bg-gray-50 dark:bg-gray-800 p-2.5">
+                  <div className="text-gray-500">{k}</div>
+                  <div className="text-base font-bold">{v}</div>
+                </div>
+              ))}
+            </div>
+            <div className="max-h-72 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800 text-xs">
+              {outboxLogs.length === 0 ? (
+                <p className="py-6 text-center text-gray-500">No email outbox records yet.</p>
+              ) : (
+                outboxLogs.map((log) => (
+                  <div key={log.id} className="py-2.5 space-y-0.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold truncate">{log.subject || "(no subject)"}</span>
+                      <span className={`px-2 py-0.5 rounded-full font-bold ${log.status === "FAILED" || log.status === "DEAD_LETTER" ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>
+                        {log.status}
+                      </span>
+                    </div>
+                    <div className="text-gray-500">{log.recipient} {log.important_owner_alert ? "· IMPORTANT ALERT" : ""}</div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: SYSTEM HEALTH */}
       {activeTab === "system" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Card 1: Database & Security */}

@@ -78,37 +78,23 @@ def generate_recovery_codes(count: int = 10):
 
 
 def save_mfa_credentials(user_id_str: str, secret: str, recovery_hashes: list):
-    """Persists MFA credentials to local storage and updates in-memory registry."""
-    os.makedirs(os.path.dirname(MFA_STORE_PATH), exist_ok=True)
-    existing_store = {"mfa_secrets": {}, "webauthn_credentials": {}}
-    if os.path.exists(MFA_STORE_PATH):
-        try:
-            with open(MFA_STORE_PATH, "r", encoding="utf-8") as f:
-                loaded = json.load(f)
-                if isinstance(loaded, dict):
-                    existing_store.update(loaded)
-        except Exception:
-            pass
+    """
+    Persists encrypted MFA TOTP secret and hashed recovery codes to PostgreSQL.
+    No longer writes plaintext secrets to tracked filesystem JSON files.
+    """
+    from app.core.mfa_crypto import encrypt_mfa_secret
 
-    existing_store.setdefault("mfa_secrets", {})[user_id_str] = {
-        "secret": secret,
-        "recovery_code_hashes": recovery_hashes,
-        "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-    }
-
-    temp_path = f"{MFA_STORE_PATH}.tmp"
-    with open(temp_path, "w", encoding="utf-8") as f:
-        json.dump(existing_store, f, indent=2)
-    os.replace(temp_path, MFA_STORE_PATH)
-
+    db = SessionLocal()
     try:
-        from app.api.endpoints.auth import _MFA_USER_SECRETS
-        _MFA_USER_SECRETS[user_id_str] = {
-            "secret": secret,
-            "recovery_code_hashes": recovery_hashes,
-        }
-    except Exception:
-        pass
+        user_uuid = uuid.UUID(user_id_str)
+        user = db.query(User).filter(User.id == user_uuid).with_for_update().first()
+        if user:
+            user.mfa_enabled = True
+            user.mfa_totp_secret = encrypt_mfa_secret(secret)
+            user.mfa_recovery_codes = list(recovery_hashes)
+            db.commit()
+    finally:
+        db.close()
 
 
 def bootstrap_platform_owner(email: str, password: str, rotate_credentials: bool = False) -> int:

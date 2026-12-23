@@ -931,3 +931,110 @@ def process_resend_webhook_event(
         "outbox_id": str(outbox_item.id) if outbox_item else None,
         "suppressed": suppressed_action,
     }
+
+
+PLATFORM_OWNER_DEFAULT_TENANT_ID = "c0000000-0000-0000-0000-000000000001"
+PLATFORM_OWNER_DEFAULT_EMAIL = "admin@educationosbd.com"
+IMPORTANT_ALERT_SEVERITIES = frozenset({"CRITICAL", "HIGH", "IMPORTANT"})
+
+
+def resolve_platform_owner_alert_email(db: Session) -> str:
+    """
+    Resolves the configured platform owner alert email from the latest
+    platform.support_config.updated audit entry, falling back to admin@educationosbd.com.
+    """
+    try:
+        latest = EmailComplianceService._latest_global_audit(
+            db,
+            action_type="platform.support_config.updated",
+            target_entity="platform_support_config",
+        )
+        if latest and isinstance(latest.event_payload, dict):
+            candidate = (latest.event_payload.get("alert_email") or latest.event_payload.get("support_email") or "").strip().lower()
+            if candidate and "@" in candidate:
+                return candidate
+    except Exception as exc:
+        logger.warning("Could not read platform support config alert email: %s", type(exc).__name__)
+    return PLATFORM_OWNER_DEFAULT_EMAIL
+
+
+def dispatch_important_owner_alert(
+    db: Session,
+    background_tasks: Optional[BackgroundTasks] = None,
+    *,
+    event_type: str,
+    severity: str,
+    title: str,
+    detail: str,
+    tenant_id: str = PLATFORM_OWNER_DEFAULT_TENANT_ID,
+    metadata: Optional[Dict[str, Any]] = None,
+    idempotency_key: Optional[str] = None,
+    recipient_email: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Dispatches an important-only alert to the platform owner (default admin@educationosbd.com).
+    Ordinary/low/info events are strictly filtered out and never sent as alerts.
+    Delivery attempts and failures are recorded in NotificationOutbox + AuditLog without leaking secrets.
+    """
+    sev = str(severity or "INFO").strip().upper()
+    if sev not in IMPORTANT_ALERT_SEVERITIES:
+        logger.debug("Filtered non-important owner alert event=%s severity=%s", event_type, sev)
+        return {"dispatched": False, "reason": "filtered_non_important", "severity": sev}
+
+    from zoneinfo import ZoneInfo
+
+    target_email = (recipient_email or "").strip().lower() or resolve_platform_owner_alert_email(db)
+    safe_title = redact_sensitive_text(str(title or "Important Platform Alert"))[:180]
+    safe_detail = redact_sensitive_text(str(detail or ""))[:4000]
+    now_dhaka = datetime.datetime.now(ZoneInfo("Asia/Dhaka")).strftime("%Y-%m-%d %H:%M:%S +06")
+    idem = idempotency_key or f"owner_alert:{event_type}:{sev}:{uuid.uuid4().hex[:12]}"
+
+    try:
+        item = enqueue_templated_email(
+            db=db,
+            tenant_id=str(tenant_id),
+            to_email=target_email,
+            template_key="platform_owner_critical_alert",
+            context={
+                "severity": sev,
+                "event_type": event_type,
+                "title": safe_title,
+                "detail": safe_detail,
+                "tenant_id": str(tenant_id),
+                "timestamp_dhaka": now_dhaka,
+            },
+            idempotency_key=idem,
+            commit=False,
+        )
+        if item:
+            meta = dict(item.metadata_payload) if isinstance(item.metadata_payload, dict) else {}
+            meta.update({
+                "alert_severity": sev,
+                "alert_event_type": event_type,
+                "important_owner_alert": True,
+                **(metadata or {}),
+            })
+            item.metadata_payload = meta
+            db.commit()
+            db.refresh(item)
+            schedule_background_dispatch(background_tasks, db, item)
+        return {
+            "dispatched": bool(item),
+            "outbox_id": str(item.id) if item else None,
+            "recipient": target_email,
+            "severity": sev,
+            "event_type": event_type,
+        }
+    except Exception as exc:
+        logger.warning(
+            "Important owner alert dispatch failed event=%s severity=%s error=%s",
+            event_type,
+            sev,
+            type(exc).__name__,
+        )
+        return {
+            "dispatched": False,
+            "reason": f"dispatch_error:{type(exc).__name__}",
+            "severity": sev,
+            "event_type": event_type,
+        }
