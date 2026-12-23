@@ -1,5 +1,8 @@
 name: EducationOS CI Gate
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [ main, master ]
@@ -7,6 +10,19 @@ on:
     branches: [ main, master ]
 
 jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan tracked files for high-confidence secret patterns
+        run: |
+          if git grep -n -E "(AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|sk-[a-zA-Z0-9]{20,}|ghp_[a-zA-Z0-9]{30,}|sbp_[a-zA-Z0-9]{20,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)" -- ':!*.lock' ':!package-lock.json' > /tmp/secret_hits.txt; then
+            echo "ERROR: Potential secret detected in tracked files:"
+            cut -d: -f1,2 /tmp/secret_hits.txt
+            exit 1
+          fi
+          echo "OK: No high-confidence secret patterns found."
+
   backend-checks:
     runs-on: ubuntu-latest
     defaults:
