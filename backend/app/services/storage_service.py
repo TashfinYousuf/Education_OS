@@ -176,7 +176,15 @@ class StorageService:
                     }
                 )
             except Exception as s3_err:
-                logger.error(f"S3/R2 upload failed: {s3_err}. Reverting to local storage.")
+                if not is_public:
+                    logger.error(
+                        "Cloud storage upload failed for private asset tenant=%s category=%s err=%s; refusing ephemeral local fallback.",
+                        tid, clean_cat, type(s3_err).__name__,
+                    )
+                    raise RuntimeError(
+                        "Persistent cloud storage upload failed for private evidence; local disk fallback is disabled."
+                    ) from s3_err
+                logger.error("S3/R2 upload failed for public asset: %s. Falling back to local storage.", type(s3_err).__name__)
                 provider = "local"
                 cls._save_local(storage_key, file_bytes)
         else:
@@ -245,15 +253,25 @@ class StorageService:
             try:
                 res = s3_client.get_object(Bucket=bucket_name, Key=asset.storage_key)
                 file_bytes = res["Body"].read()
+                if asset.sha256_checksum:
+                    actual_hash = hashlib.sha256(file_bytes).hexdigest()
+                    if actual_hash != asset.sha256_checksum:
+                        raise RuntimeError(f"Storage integrity check failed for asset {asset_id}.")
                 return file_bytes, asset
+            except RuntimeError:
+                raise
             except Exception as e:
-                logger.warning(f"Failed to fetch from S3/R2: {e}. Trying local fallback.")
+                logger.warning("Failed to fetch from S3/R2 asset=%s err=%s. Trying local fallback.", asset_id, type(e).__name__)
 
         file_bytes = cls._read_local(asset.storage_key)
+        if asset.sha256_checksum:
+            actual_hash = hashlib.sha256(file_bytes).hexdigest()
+            if actual_hash != asset.sha256_checksum:
+                raise RuntimeError(f"Storage integrity check failed for local asset {asset_id}.")
         return file_bytes, asset
 
     @classmethod
-    def generate_signed_url(cls, db: Session, tenant_id: str, asset_id: uuid.UUID, expires_in_seconds: int = 3600) -> str:
+    def generate_signed_url(cls, db: Session, tenant_id: str, asset_id: uuid.UUID, expires_in_seconds: int = 900) -> str:
         """Generates pre-signed download URL for private cloud asset or local fallback endpoint."""
         asset = db.query(UploadedAsset).filter(
             UploadedAsset.id == asset_id,
@@ -301,15 +319,30 @@ class StorageService:
         # Also remove local copy if exists
         try:
             backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-            local_path = os.path.join(backend_dir, "uploads", asset.storage_key)
+            local_path = os.path.join(local_dir := os.path.join(backend_dir, "uploads"), asset.storage_key)
             if os.path.exists(local_path):
                 os.remove(local_path)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Could not remove local copy for asset=%s err=%s", asset_id, type(exc).__name__)
 
         db.delete(asset)
         db.commit()
         return True
+
+    @classmethod
+    def check_health(cls) -> Dict[str, Any]:
+        """Reports configured storage backend, credentials presence (no values), and R2 readiness."""
+        endpoint = bool(getattr(settings, "STORAGE_ENDPOINT_URL", os.getenv("STORAGE_ENDPOINT_URL")))
+        access_key = bool(getattr(settings, "STORAGE_ACCESS_KEY_ID", os.getenv("STORAGE_ACCESS_KEY_ID")))
+        secret_key = bool(getattr(settings, "STORAGE_SECRET_ACCESS_KEY", os.getenv("STORAGE_SECRET_ACCESS_KEY")))
+        configured = endpoint and access_key and secret_key
+        backend_mode = getattr(settings, "STORAGE_BACKEND", os.getenv("STORAGE_BACKEND", "local"))
+        return {
+            "backend": backend_mode,
+            "bucket": getattr(settings, "STORAGE_BUCKET_NAME", os.getenv("STORAGE_BUCKET_NAME", "educationos-assets")),
+            "r2_credentials_configured": configured,
+            "status": "ready" if (backend_mode == "local" or configured) else "misconfigured",
+        }
 
     @classmethod
     def reconcile_orphans(cls, db: Session, tenant_id: Optional[str] = None) -> Dict[str, Any]:

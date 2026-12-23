@@ -55,9 +55,9 @@ _CLASS_ALIASES: Dict[str, str] = {
 _EARLY_YEARS = {"Play Group", "Nursery", "KG"}
 _PRIMARY_STANDARD = {"Standard I", "Standard II", "Standard III", "Standard IV", "Standard V"}
 
-# Authoritative Kids Shine International School 2026-27 prospectus fee configuration.
-# Used ONLY when explicitly seeded/configured on the KSIS tenant — NEVER hardcoded for other tenants.
-KSIS_PROSPECTUS_FEE_CONFIG_2026_27: Dict[str, Any] = {
+# Reference primary-school 2026-27 prospectus fee configuration template.
+# Used ONLY when explicitly seeded/configured on a tenant — NEVER hardcoded for other tenants.
+REFERENCE_PROSPECTUS_FEE_CONFIG_2026_27: Dict[str, Any] = {
     "academic_year": "2026-27",
     "currency": "BDT",
     "mediums": ["Bangla", "English"],

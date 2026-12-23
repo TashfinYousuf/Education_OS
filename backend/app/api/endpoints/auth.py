@@ -1511,10 +1511,11 @@ class PasskeyLoginVerifyPayload(BaseModel):
     response: Optional[dict] = None
 
 
-_MFA_STORE_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    "app", "data", "mfa_store.json"
-)
+from app.core.mfa_crypto import decrypt_mfa_secret, encrypt_mfa_secret
+
+# In-process legacy cache retained strictly for isolated unit-test compatibility.
+# Production MFA secrets & WebAuthn credentials are persisted encrypted in PostgreSQL
+# (users.mfa_totp_secret, users.mfa_recovery_codes, audit_logs) — NEVER to tracked JSON files.
 _MFA_USER_SECRETS: dict = {}
 _WEBAUTHN_CHALLENGES: dict = {}
 _WEBAUTHN_CREDENTIALS: dict = defaultdict(list)
@@ -1522,34 +1523,63 @@ _WEBAUTHN_LOCK = threading.Lock()
 
 
 def _load_mfa_store():
-    global _MFA_USER_SECRETS, _WEBAUTHN_CREDENTIALS
-    if os.path.exists(_MFA_STORE_PATH):
-        try:
-            with open(_MFA_STORE_PATH, "r", encoding="utf-8") as f:
-                loaded = json.load(f)
-                if isinstance(loaded, dict):
-                    _MFA_USER_SECRETS.update(loaded.get("mfa_secrets", {}))
-                    for k, v in loaded.get("webauthn_credentials", {}).items():
-                        _WEBAUTHN_CREDENTIALS[k] = v
-        except Exception as e:
-            logger.warning("Failed to load MFA store from %s: %s", _MFA_STORE_PATH, e)
+    """No-op: tracked filesystem mfa_store.json removed for security."""
+    return
 
 
 def _save_mfa_store():
+    """No-op: runtime MFA state is persisted encrypted in PostgreSQL."""
+    return
+
+
+def _get_persisted_mfa_state(user: User) -> tuple[str, list]:
+    """Reads decrypted TOTP secret & recovery code hashes from DB (falling back to cache for unit tests)."""
+    raw_secret = getattr(user, "mfa_totp_secret", None) or ""
+    if not raw_secret:
+        user_meta = getattr(user, "metadata_payload", None) or {}
+        raw_secret = user_meta.get("mfa_secret") or ""
+    if not raw_secret:
+        raw_secret = _MFA_USER_SECRETS.get(str(user.id), {}).get("secret") or ""
+    decrypted = decrypt_mfa_secret(raw_secret) if raw_secret else ""
+
+    recovery = getattr(user, "mfa_recovery_codes", None)
+    if not isinstance(recovery, list):
+        user_meta = getattr(user, "metadata_payload", None) or {}
+        recovery = user_meta.get("recovery_code_hashes") or _MFA_USER_SECRETS.get(str(user.id), {}).get("recovery_code_hashes", [])
+    return decrypted, list(recovery or [])
+
+
+def _load_persisted_webauthn_credentials(db: Session, user_id: str) -> list:
+    """Loads persisted WebAuthn credential records for a user from AuditLog (multi-worker safe)."""
     try:
-        os.makedirs(os.path.dirname(_MFA_STORE_PATH), exist_ok=True)
-        temp_path = f"{_MFA_STORE_PATH}.tmp"
-        with open(temp_path, "w", encoding="utf-8") as f:
-            json.dump({
-                "mfa_secrets": _MFA_USER_SECRETS,
-                "webauthn_credentials": dict(_WEBAUTHN_CREDENTIALS),
-            }, f, indent=2)
-        os.replace(temp_path, _MFA_STORE_PATH)
-    except Exception as e:
-        logger.warning("Failed to persist MFA store: %s", e)
-
-
-_load_mfa_store()
+        rows = (
+            db.query(AuditLog)
+            .filter(
+                AuditLog.action_type == "auth.passkey_registered",
+                AuditLog.actor_id == str(user_id),
+            )
+            .order_by(AuditLog.timestamp.asc())
+            .all()
+        )
+        creds = []
+        seen = set()
+        for r in rows:
+            p = r.event_payload if isinstance(r.event_payload, dict) else {}
+            cid = p.get("credential_id")
+            if cid and cid not in seen:
+                seen.add(cid)
+                creds.append({
+                    "id": cid,
+                    "rawId": p.get("rawId"),
+                    "type": p.get("type", "public-key"),
+                    "registered_at": p.get("registered_at") or (r.timestamp.isoformat() if r.timestamp else None),
+                    "user_id": str(user_id),
+                })
+        if creds:
+            return creds
+    except Exception as exc:
+        logger.warning("Failed to query persisted WebAuthn credentials: %s", type(exc).__name__)
+    return list(_WEBAUTHN_CREDENTIALS.get(str(user_id), []))
 
 
 def verify_totp(secret_base32: str, code: str, window: int = 1) -> bool:
@@ -1619,17 +1649,7 @@ def verify_mfa_token(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    user_meta = getattr(user, "metadata_payload", None) or {}
-    mfa_secret = (
-        getattr(user, "mfa_totp_secret", None)
-        or user_meta.get("mfa_secret")
-        or _MFA_USER_SECRETS.get(str(user.id), {}).get("secret")
-    )
-    recovery_hashes = list(
-        getattr(user, "mfa_recovery_codes", None)
-        or user_meta.get("recovery_code_hashes")
-        or _MFA_USER_SECRETS.get(str(user.id), {}).get("recovery_code_hashes", [])
-    )
+    mfa_secret, recovery_hashes = _get_persisted_mfa_state(user)
 
     clean_code = payload.code.strip()
     is_valid = False
@@ -1653,16 +1673,15 @@ def verify_mfa_token(
         )
 
     _limiter.reset(id_key)
-    # Enforce single-use on recovery codes
+    # Enforce single-use on recovery codes with transactional row lock
     if used_recovery_hash:
         recovery_hashes.remove(used_recovery_hash)
-        if hasattr(user, "mfa_recovery_codes") and isinstance(getattr(user, "mfa_recovery_codes", None), list):
-            user.mfa_recovery_codes = recovery_hashes
-        if hasattr(user, "metadata_payload"):
-            user.metadata_payload = {**user_meta, "recovery_code_hashes": recovery_hashes}
+        locked_user = db.query(User).filter(User.id == user.id).with_for_update().first()
+        if locked_user:
+            locked_user.mfa_recovery_codes = recovery_hashes
+            db.commit()
         if str(user.id) in _MFA_USER_SECRETS:
             _MFA_USER_SECRETS[str(user.id)]["recovery_code_hashes"] = recovery_hashes
-            _save_mfa_store()
 
     tid = str(user.tenant_id)
     access_token = create_access_token(
@@ -1777,7 +1796,12 @@ def verify_passkey_registration(
         actor_id=user_id,
         action_type="auth.passkey_registered",
         target_entity=f"User {user_id}",
-        event_payload={"credential_id": payload.id},
+        event_payload={
+            "credential_id": payload.id,
+            "rawId": payload.rawId,
+            "type": payload.type,
+            "registered_at": credential_record["registered_at"],
+        },
         risk_level="Low",
     ))
     db.commit()
@@ -1808,7 +1832,7 @@ def get_passkey_login_challenge(
             "created_at": time.time(),
             "type": "login",
         }
-        creds = _WEBAUTHN_CREDENTIALS.get(user_id, [])
+    creds = _load_persisted_webauthn_credentials(db, user_id)
 
     allow_credentials = [
         {"type": "public-key", "id": c["id"]}
@@ -1846,14 +1870,24 @@ def verify_passkey_login(
 
 @router.get("/mfa/status", status_code=status.HTTP_200_OK)
 def get_user_mfa_status(
+    db: Session = Depends(get_db),
     claims: dict = Depends(get_current_user_claims),
 ):
-    """Returns active MFA configuration status and remaining recovery codes."""
+    """Returns active MFA configuration status and remaining recovery codes from encrypted DB storage."""
     user_id = str(claims.get("user_id") or claims.get("sub"))
-    sec_info = _MFA_USER_SECRETS.get(user_id, {})
-    has_secret = bool(sec_info.get("secret"))
-    recovery_count = len(sec_info.get("recovery_code_hashes", []))
-    passkey_count = len(_WEBAUTHN_CREDENTIALS.get(user_id, []))
+    try:
+        user = db.query(User).filter(User.id == uuid.UUID(user_id)).first()
+    except (ValueError, TypeError):
+        user = None
+    if user:
+        dec_secret, recovery_hashes = _get_persisted_mfa_state(user)
+        has_secret = bool(dec_secret)
+        recovery_count = len(recovery_hashes)
+    else:
+        sec_info = _MFA_USER_SECRETS.get(user_id, {})
+        has_secret = bool(sec_info.get("secret"))
+        recovery_count = len(sec_info.get("recovery_code_hashes", []))
+    passkey_count = len(_load_persisted_webauthn_credentials(db, user_id))
     return {
         "mfa_enabled": has_secret,
         "recovery_codes_remaining": recovery_count,
@@ -1863,11 +1897,12 @@ def get_user_mfa_status(
 
 @router.get("/passkey/credentials", status_code=status.HTTP_200_OK)
 def list_user_passkeys(
+    db: Session = Depends(get_db),
     claims: dict = Depends(get_current_user_claims),
 ):
     """Lists registered WebAuthn credentials for current authenticated user."""
     user_id = str(claims.get("user_id") or claims.get("sub"))
-    creds = _WEBAUTHN_CREDENTIALS.get(user_id, [])
+    creds = _load_persisted_webauthn_credentials(db, user_id)
     return {
         "passkeys": [
             {
@@ -2169,7 +2204,8 @@ def enable_mfa(
 
     if user:
         user.mfa_enabled = True
-        user.mfa_totp_secret = pending_secret
+        user.mfa_totp_secret = encrypt_mfa_secret(pending_secret)
+        user.mfa_recovery_codes = sec_info.get("recovery_code_hashes", [])
         db.commit()
         if getattr(user, "email", None):
             _safe_queue_email(
@@ -2225,6 +2261,7 @@ def disable_mfa(
     if user:
         user.mfa_enabled = False
         user.mfa_totp_secret = None
+        user.mfa_recovery_codes = None
         db.commit()
         if getattr(user, "email", None):
             _safe_queue_email(

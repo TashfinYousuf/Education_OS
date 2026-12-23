@@ -22282,7 +22282,7 @@
     },
     "/api/v1/auth/mfa/status": {
       "get": {
-        "description": "Returns active MFA configuration status and remaining recovery codes.",
+        "description": "Returns active MFA configuration status and remaining recovery codes from encrypted DB storage.",
         "operationId": "get_user_mfa_status_api_v1_auth_mfa_status_get",
         "parameters": [
           {

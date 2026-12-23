@@ -39,7 +39,7 @@ from app.cli.provision_superadmins import (
     reconcile_four_superadmins,
 )
 from app.services.admission_fee_engine import (
-    KSIS_PROSPECTUS_FEE_CONFIG_2026_27,
+    REFERENCE_PROSPECTUS_FEE_CONFIG_2026_27 as KSIS_PROSPECTUS_FEE_CONFIG_2026_27,
     calculate_admission_fee_quote,
 )
 from app.services.website_service import get_site_cache_version, reset_inquiry_rate_limits
