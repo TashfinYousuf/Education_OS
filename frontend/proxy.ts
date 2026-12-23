@@ -70,7 +70,7 @@ export async function proxy(request: NextRequest) {
     return res;
   }
 
-  const lookup = await resolvePublicDomain(hostname, 4000);
+  const lookup = await resolvePublicDomain(hostname, 6000);
 
   // Unknown or unverified custom domain / unknown *.educationosbd.com subdomain -> safe 404
   if (lookup.status === 404 || (lookup.ok && !lookup.data?.found)) {
@@ -109,6 +109,7 @@ export async function proxy(request: NextRequest) {
     // homepage or platform manifest when tenant resolution is unavailable.
     const unavailableUrl = request.nextUrl.clone();
     unavailableUrl.pathname = "/domain-not-found";
+    unavailableUrl.searchParams.set("reason", "unavailable");
     const unavailable = NextResponse.rewrite(unavailableUrl, { status: 503 });
     unavailable.headers.set("Cache-Control", "private, no-store, max-age=0");
     unavailable.headers.set("Vary", "Host, X-Forwarded-Host");

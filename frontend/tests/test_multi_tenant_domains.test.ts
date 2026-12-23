@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { resolveApiUrl } from "../lib/api-client.ts";
 import {
   buildDomainCacheKey,
+  clearDomainResolveCache,
   deriveCustomDomainUiStatus,
   evaluateDomainRoutingDecision,
   extractPlatformSubdomainSlug,
@@ -15,6 +16,7 @@ import {
   isValidCanonicalRedirectTarget,
   normalizeRequestHostname,
   PUBLIC_SCHOOL_PATHS,
+  resolvePublicDomain,
 } from "../lib/tenant-domain.ts";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -301,6 +303,69 @@ describe("Multi-Tenant Domain Resolution & Env Consolidation", () => {
     });
     assert.equal(adminLogin.action, "next");
     assert.equal(adminLogin.preventIndexing, true);
+  });
+
+  it("caches verified domains, retries transient 5xx once, never caches 404, and separates 503 from 404", async () => {
+    clearDomainResolveCache();
+    const origFetch = globalThis.fetch;
+    let calls = 0;
+
+    try {
+      // 1. Transient 503 on first call, then 200 on retry -> succeeds and caches positive result
+      globalThis.fetch = (async () => {
+        calls += 1;
+        if (calls === 1) {
+          return new Response("warming up", { status: 503 });
+        }
+        return new Response(
+          JSON.stringify({
+            found: true,
+            is_platform_host: false,
+            hostname: "kidsshinebd.com",
+            tenant_id: "t-ksis",
+            website_slug: "kidsshine",
+            website_published: true,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }) as typeof fetch;
+
+      const r1 = await resolvePublicDomain("kidsshinebd.com", 2000);
+      assert.equal(r1.ok, true);
+      assert.equal(r1.status, 200);
+      assert.equal(r1.data?.website_slug, "kidsshine");
+      assert.equal(calls, 2);
+
+      // 2. Subsequent lookup served from positive cache without hitting backend again
+      const r2 = await resolvePublicDomain("kidsshinebd.com", 2000);
+      assert.equal(r2.ok, true);
+      assert.equal(calls, 2);
+
+      // 3. Explicit 404 is never retried and never cached
+      clearDomainResolveCache();
+      let missCalls = 0;
+      globalThis.fetch = (async () => {
+        missCalls += 1;
+        return new Response(JSON.stringify({ detail: "Domain is not verified or registered." }), {
+          status: 404,
+          headers: { "Content-Type": "application/json" },
+        });
+      }) as typeof fetch;
+
+      const r404 = await resolvePublicDomain("unknown.example.com", 2000);
+      assert.equal(r404.ok, false);
+      assert.equal(r404.status, 404);
+      assert.equal(missCalls, 1);
+    } finally {
+      globalThis.fetch = origFetch;
+      clearDomainResolveCache();
+    }
+
+    const proxySrc = fs.readFileSync(path.join(frontendRoot, "proxy.ts"), "utf-8");
+    assert.ok(proxySrc.includes('unavailableUrl.searchParams.set("reason", "unavailable")'));
+    const notFoundSrc = fs.readFileSync(path.join(frontendRoot, "app/domain-not-found/page.tsx"), "utf-8");
+    assert.ok(notFoundSrc.includes("HTTP 503"));
+    assert.ok(notFoundSrc.includes("Institution Portal Starting Up"));
   });
 });
 

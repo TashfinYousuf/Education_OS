@@ -17,6 +17,7 @@ import {
   Languages
 } from "lucide-react";
 import { useLanguage } from "@/components/providers";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default function PublicNavbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -189,6 +190,8 @@ export default function PublicNavbar() {
 
           {/* Right Action Buttons */}
           <div className="hidden lg:flex items-center gap-3">
+            <ThemeToggle />
+
             {/* Language Switcher */}
             <button
               type="button"
@@ -220,6 +223,8 @@ export default function PublicNavbar() {
 
           {/* Mobile Menu Hamburger Button */}
           <div className="flex items-center gap-2 lg:hidden">
+            <ThemeToggle />
+
             <button
               type="button"
               onClick={toggleLanguage}

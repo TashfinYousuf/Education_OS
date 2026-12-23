@@ -297,35 +297,91 @@ export function evaluateDomainRoutingDecision(
   };
 }
 
+const DOMAIN_CACHE_TTL_MS = 60_000;
+const DOMAIN_STALE_FALLBACK_MS = 5 * 60_000;
+const DOMAIN_CACHE_MAX_ENTRIES = 500;
+
+interface CachedDomainEntry {
+  data: ResolvedDomainMetadata;
+  fetchedAt: number;
+}
+
+const positiveDomainCache = new Map<string, CachedDomainEntry>();
+
+export function clearDomainResolveCache(): void {
+  positiveDomainCache.clear();
+}
+
+function writePositiveDomainCache(hostname: string, data: ResolvedDomainMetadata): void {
+  if (!data?.found) return;
+  if (positiveDomainCache.size >= DOMAIN_CACHE_MAX_ENTRIES) {
+    const oldestKey = positiveDomainCache.keys().next().value;
+    if (oldestKey) positiveDomainCache.delete(oldestKey);
+  }
+  positiveDomainCache.set(hostname, { data, fetchedAt: Date.now() });
+}
+
 export async function resolvePublicDomain(
   hostname: string,
-  timeoutMs: number = 4000
+  timeoutMs: number = 6000
 ): Promise<{ ok: boolean; status: number; data: ResolvedDomainMetadata | null }> {
   const cleanHost = normalizeRequestHostname(hostname);
   if (!cleanHost) {
     return { ok: false, status: 400, data: null };
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(
-      resolveApiUrl(`/api/v1/domains/resolve?hostname=${encodeURIComponent(cleanHost)}`),
-      {
-        method: "GET",
-        headers: { Accept: "application/json" },
-        cache: "no-store",
-        signal: controller.signal,
-      }
-    );
-    if (!res.ok) {
-      return { ok: false, status: res.status, data: null };
-    }
-    const data = (await res.json()) as ResolvedDomainMetadata;
-    return { ok: Boolean(data?.found), status: res.status, data };
-  } catch {
-    return { ok: false, status: 503, data: null };
-  } finally {
-    clearTimeout(timer);
+  const cached = positiveDomainCache.get(cleanHost);
+  const now = Date.now();
+  if (cached && now - cached.fetchedAt < DOMAIN_CACHE_TTL_MS) {
+    return { ok: true, status: 200, data: cached.data };
   }
+
+  const attemptFetch = async (): Promise<{ ok: boolean; status: number; data: ResolvedDomainMetadata | null }> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(
+        resolveApiUrl(`/api/v1/domains/resolve?hostname=${encodeURIComponent(cleanHost)}`),
+        {
+          method: "GET",
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          signal: controller.signal,
+        }
+      );
+      if (res.status === 404) {
+        // Never serve stale positive cache for an explicitly unverified/removed domain.
+        positiveDomainCache.delete(cleanHost);
+        return { ok: false, status: 404, data: null };
+      }
+      if (!res.ok) {
+        return { ok: false, status: res.status, data: null };
+      }
+      const data = (await res.json()) as ResolvedDomainMetadata;
+      if (data?.found) {
+        writePositiveDomainCache(cleanHost, data);
+        return { ok: true, status: res.status, data };
+      }
+      positiveDomainCache.delete(cleanHost);
+      return { ok: false, status: 404, data };
+    } catch {
+      return { ok: false, status: 503, data: null };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  let result = await attemptFetch();
+  // One quick retry on transient cold-start timeout / 5xx (never retries 404).
+  if (!result.ok && result.status >= 500) {
+    result = await attemptFetch();
+  }
+
+  // If the backend is transiently unavailable (e.g. Render wake), serve recently verified
+  // positive cache up to 5 minutes so verified schools never flash an error page.
+  if (!result.ok && result.status >= 500 && cached && Date.now() - cached.fetchedAt < DOMAIN_STALE_FALLBACK_MS) {
+    return { ok: true, status: 200, data: cached.data };
+  }
+
+  return result;
 }

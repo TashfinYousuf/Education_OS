@@ -40,10 +40,14 @@ describe("Public Theme Toggle & Contact Configuration Hygiene", () => {
     assert.ok(!supportSrc.includes("Stage 12.8"));
   });
 
-  it("mounts ThemeToggle in SchoolSiteShell for public tenant websites", () => {
+  it("mounts ThemeToggle in SchoolSiteShell and PublicNavbar for both tenant and platform sites", () => {
     const shellSrc = readRel("components/school-site/SchoolSiteShell.tsx");
     assert.ok(shellSrc.includes('import ThemeToggle from "@/components/ThemeToggle"'));
     assert.ok(shellSrc.includes("<ThemeToggle />"));
+
+    const navSrc = readRel("components/public/PublicNavbar.tsx");
+    assert.ok(navSrc.includes('import ThemeToggle from "@/components/ThemeToggle"'));
+    assert.ok(navSrc.includes("<ThemeToggle />"));
   });
 
   it("implements Light/Dark/System cycling with mount guard and accessible aria-label in ThemeToggle", () => {
