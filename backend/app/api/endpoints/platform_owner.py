@@ -915,3 +915,161 @@ def complete_superadmin_password_setup(
         "message": "Password configured independently. Proceed to /platform/login to sign in.",
     }
 
+
+# ==============================================================================
+# PROMOTION, CAMPAIGN COUPON & PLATFORM-OWNER VOUCHER ENGINE
+# ==============================================================================
+
+class PromotionCreatePayload(BaseModel):
+    code: str = Field(..., min_length=3, max_length=40)
+    title: str = Field(..., min_length=3, max_length=160)
+    campaign_type: str = Field(default="CUSTOM", max_length=32)
+    discount_type: str = Field(default="PERCENT", max_length=32)
+    discount_value: Decimal = Field(..., ge=Decimal("0.00"))
+    eligible_packages: List[str] = Field(default_factory=list)
+    restricted_tenant_id: Optional[str] = Field(default=None, max_length=64)
+    min_purchase_bdt: Decimal = Field(default=Decimal("0.00"), ge=Decimal("0.00"))
+    max_redemptions: Optional[int] = Field(default=None, ge=1)
+    max_per_tenant: int = Field(default=1, ge=1)
+    stackable: bool = False
+    starts_at: Optional[datetime.datetime] = None
+    ends_at: Optional[datetime.datetime] = None
+
+
+class PromotionRevokePayload(BaseModel):
+    reason: str = Field(default="", max_length=300)
+
+
+class PromotionValidatePayload(BaseModel):
+    code: str = Field(..., min_length=3, max_length=40)
+    package_key: str = Field(..., min_length=2, max_length=80)
+    original_price_bdt: Decimal = Field(..., ge=Decimal("0.00"))
+
+
+class PromotionRedeemPayload(BaseModel):
+    code: str = Field(..., min_length=3, max_length=40)
+    package_key: str = Field(..., min_length=2, max_length=80)
+    original_price_bdt: Decimal = Field(..., ge=Decimal("0.00"))
+    idempotency_key: str = Field(..., min_length=6, max_length=120)
+
+
+@router.post("/owner/promotions", status_code=status.HTTP_201_CREATED)
+def owner_create_promotion(
+    payload: PromotionCreatePayload,
+    db: Session = Depends(get_global_db),
+    claims: dict = Depends(require_roles(["superadmin"])),
+):
+    """Platform-owner-only creation of campaign coupons and tenant-specific vouchers."""
+    from app.services.promotion_engine import create_promotion
+
+    try:
+        return create_promotion(
+            db,
+            actor_id=str(claims.get("user_id") or claims.get("sub") or "superadmin"),
+            code=payload.code,
+            title=payload.title,
+            campaign_type=payload.campaign_type,
+            discount_type=payload.discount_type,
+            discount_value=payload.discount_value,
+            eligible_packages=payload.eligible_packages,
+            restricted_tenant_id=payload.restricted_tenant_id,
+            min_purchase_bdt=payload.min_purchase_bdt,
+            max_redemptions=payload.max_redemptions,
+            max_per_tenant=payload.max_per_tenant,
+            stackable=payload.stackable,
+            starts_at=payload.starts_at,
+            ends_at=payload.ends_at,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.get("/owner/promotions", status_code=status.HTTP_200_OK)
+def owner_list_promotions(
+    db: Session = Depends(get_global_db),
+    claims: dict = Depends(require_roles(["superadmin"])),
+):
+    """Platform-owner-only listing of promotions, vouchers, and redemption history."""
+    from app.services.promotion_engine import list_promotions
+
+    return {"promotions": list_promotions(db)}
+
+
+@router.post("/owner/promotions/{code}/revoke", status_code=status.HTTP_200_OK)
+def owner_revoke_promotion(
+    code: str,
+    payload: PromotionRevokePayload,
+    db: Session = Depends(get_global_db),
+    claims: dict = Depends(require_roles(["superadmin"])),
+):
+    """Platform-owner-only revocation of an active promotion or voucher."""
+    from app.services.promotion_engine import revoke_promotion
+
+    try:
+        return revoke_promotion(
+            db,
+            actor_id=str(claims.get("user_id") or claims.get("sub") or "superadmin"),
+            code=code,
+            reason=payload.reason,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.post("/promotions/validate", status_code=status.HTTP_200_OK)
+def validate_promotion_code(
+    payload: PromotionValidatePayload,
+    db: Session = Depends(get_global_db),
+    claims: dict = Depends(require_roles(["admin", "principal", "accountant", "superadmin"])),
+):
+    """Server-side Decimal validation of a promotion or voucher for the authenticated tenant."""
+    from app.services.promotion_engine import evaluate_promotion
+
+    tid = str(claims.get("tenant_id") or "")
+    try:
+        return evaluate_promotion(
+            db,
+            code=payload.code,
+            package_key=payload.package_key,
+            original_price_bdt=payload.original_price_bdt,
+            tenant_id=tid,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.post("/promotions/redeem", status_code=status.HTTP_200_OK)
+def redeem_promotion_code(
+    payload: PromotionRedeemPayload,
+    db: Session = Depends(get_global_db),
+    claims: dict = Depends(require_roles(["admin", "principal", "accountant", "superadmin"])),
+):
+    """Atomic, idempotent, race-safe promotion/voucher redemption for the authenticated tenant."""
+    from app.services.promotion_engine import redeem_promotion
+
+    tid = str(claims.get("tenant_id") or "")
+    actor_id = str(claims.get("user_id") or claims.get("sub") or "admin")
+    try:
+        return redeem_promotion(
+            db,
+            actor_id=actor_id,
+            tenant_id=tid,
+            code=payload.code,
+            package_key=payload.package_key,
+            original_price_bdt=payload.original_price_bdt,
+            idempotency_key=payload.idempotency_key,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+

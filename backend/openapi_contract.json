@@ -3190,6 +3190,20 @@
         "title": "Body_replace_admin_media_asset_api_v1_website_admin_media__asset_id__replace_put",
         "type": "object"
       },
+      "Body_role_assistant_upload_api_v1_ai_assistant_upload_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_role_assistant_upload_api_v1_ai_assistant_upload_post",
+        "type": "object"
+      },
       "Body_scan_offline_omr_sheet_api_v1_academy_omr_camera_scan_post": {
         "properties": {
           "file": {
@@ -9861,6 +9875,189 @@
         "title": "ProgramCreatePayload",
         "type": "object"
       },
+      "PromotionCreatePayload": {
+        "properties": {
+          "campaign_type": {
+            "default": "CUSTOM",
+            "maxLength": 32,
+            "title": "Campaign Type",
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 40,
+            "minLength": 3,
+            "title": "Code",
+            "type": "string"
+          },
+          "discount_type": {
+            "default": "PERCENT",
+            "maxLength": 32,
+            "title": "Discount Type",
+            "type": "string"
+          },
+          "discount_value": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Discount Value"
+          },
+          "eligible_packages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Eligible Packages",
+            "type": "array"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "max_per_tenant": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Max Per Tenant",
+            "type": "integer"
+          },
+          "max_redemptions": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Redemptions"
+          },
+          "min_purchase_bdt": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "default": "0.00",
+            "title": "Min Purchase Bdt"
+          },
+          "restricted_tenant_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restricted Tenant Id"
+          },
+          "stackable": {
+            "default": false,
+            "title": "Stackable",
+            "type": "boolean"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 3,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "title",
+          "discount_value"
+        ],
+        "title": "PromotionCreatePayload",
+        "type": "object"
+      },
+      "PromotionRedeemPayload": {
+        "properties": {
+          "code": {
+            "maxLength": 40,
+            "minLength": 3,
+            "title": "Code",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "maxLength": 120,
+            "minLength": 6,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "original_price_bdt": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Original Price Bdt"
+          },
+          "package_key": {
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Package Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "package_key",
+          "original_price_bdt",
+          "idempotency_key"
+        ],
+        "title": "PromotionRedeemPayload",
+        "type": "object"
+      },
+      "PromotionRevokePayload": {
+        "properties": {
+          "reason": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "PromotionRevokePayload",
+        "type": "object"
+      },
       "PromotionStudentItem": {
         "properties": {
           "status": {
@@ -9919,6 +10116,42 @@
           "student_id"
         ],
         "title": "PromotionStudentItem",
+        "type": "object"
+      },
+      "PromotionValidatePayload": {
+        "properties": {
+          "code": {
+            "maxLength": 40,
+            "minLength": 3,
+            "title": "Code",
+            "type": "string"
+          },
+          "original_price_bdt": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Original Price Bdt"
+          },
+          "package_key": {
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Package Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "package_key",
+          "original_price_bdt"
+        ],
+        "title": "PromotionValidatePayload",
         "type": "object"
       },
       "PromotionalSendPayload": {
@@ -10765,6 +10998,61 @@
           "total_marks"
         ],
         "title": "ResultDispatchPayload",
+        "type": "object"
+      },
+      "RoleAssistantChatRequest": {
+        "properties": {
+          "attachment_excerpt": {
+            "anyOf": [
+              {
+                "maxLength": 1500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachment Excerpt"
+          },
+          "language": {
+            "default": "EN",
+            "maxLength": 8,
+            "title": "Language",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "RoleAssistantChatRequest",
+        "type": "object"
+      },
+      "RoleAssistantEscalateRequest": {
+        "properties": {
+          "message": {
+            "maxLength": 2000,
+            "minLength": 5,
+            "title": "Message",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 160,
+            "minLength": 3,
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "message"
+        ],
+        "title": "RoleAssistantEscalateRequest",
         "type": "object"
       },
       "RoutineSlotCreate": {
@@ -18699,6 +18987,195 @@
           }
         ],
         "summary": "Ask Educationos Ai",
+        "tags": [
+          "AI Gateway"
+        ]
+      }
+    },
+    "/api/v1/ai/assistant/chat": {
+      "post": {
+        "description": "Role-aware, tenant-scoped, read-only EducationOS AI assistant.\nIdentity, role, and tenant_id are derived strictly from verified JWT claims.",
+        "operationId": "role_assistant_chat_api_v1_ai_assistant_chat_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleAssistantChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Role Assistant Chat",
+        "tags": [
+          "AI Gateway"
+        ]
+      }
+    },
+    "/api/v1/ai/assistant/escalate": {
+      "post": {
+        "description": "Creates a real human-support escalation ticket and returns the ticket reference\nalong with verified EducationOS platform support contacts.",
+        "operationId": "role_assistant_escalate_api_v1_ai_assistant_escalate_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleAssistantEscalateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Role Assistant Escalate",
+        "tags": [
+          "AI Gateway"
+        ]
+      }
+    },
+    "/api/v1/ai/assistant/upload": {
+      "post": {
+        "description": "Validates an assistant attachment (max 5 MB, allowlisted extension + magic bytes + injection scan).",
+        "operationId": "role_assistant_upload_api_v1_ai_assistant_upload_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_role_assistant_upload_api_v1_ai_assistant_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Role Assistant Upload",
         "tags": [
           "AI Gateway"
         ]
@@ -31355,6 +31832,192 @@
         ]
       }
     },
+    "/api/v1/platform/owner/promotions": {
+      "get": {
+        "description": "Platform-owner-only listing of promotions, vouchers, and redemption history.",
+        "operationId": "owner_list_promotions_api_v1_platform_owner_promotions_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Owner List Promotions",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      },
+      "post": {
+        "description": "Platform-owner-only creation of campaign coupons and tenant-specific vouchers.",
+        "operationId": "owner_create_promotion_api_v1_platform_owner_promotions_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromotionCreatePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Owner Create Promotion",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/owner/promotions/{code}/revoke": {
+      "post": {
+        "description": "Platform-owner-only revocation of an active promotion or voucher.",
+        "operationId": "owner_revoke_promotion_api_v1_platform_owner_promotions__code__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromotionRevokePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Owner Revoke Promotion",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
     "/api/v1/platform/owner/superadmins": {
       "get": {
         "description": "Audits the exact four intended platform superadmin accounts (never exposes password hashes).",
@@ -31710,6 +32373,132 @@
           }
         ],
         "summary": "Get Tenant Service Status",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/promotions/redeem": {
+      "post": {
+        "description": "Atomic, idempotent, race-safe promotion/voucher redemption for the authenticated tenant.",
+        "operationId": "redeem_promotion_code_api_v1_platform_promotions_redeem_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromotionRedeemPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Redeem Promotion Code",
+        "tags": [
+          "Platform Owner Control Center"
+        ]
+      }
+    },
+    "/api/v1/platform/promotions/validate": {
+      "post": {
+        "description": "Server-side Decimal validation of a promotion or voucher for the authenticated tenant.",
+        "operationId": "validate_promotion_code_api_v1_platform_promotions_validate_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromotionValidatePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Validate Promotion Code",
         "tags": [
           "Platform Owner Control Center"
         ]

@@ -60,4 +60,26 @@ describe("Public Theme Toggle & Contact Configuration Hygiene", () => {
     assert.ok(toggleSrc.includes("aria-label="));
     assert.ok(toggleSrc.includes('type="button"'));
   });
+
+  it("persists PWAInstallPrompt dismissal per browser session and fixes mobile dashboard header", () => {
+    const pwaSrc = readRel("components/PWAInstallPrompt.tsx");
+    assert.ok(pwaSrc.includes("PWA_PROMPT_SESSION_KEY"));
+    assert.ok(pwaSrc.includes("window.sessionStorage.setItem"));
+    assert.ok(pwaSrc.includes("!dismissedForSession"));
+
+    const layoutSrc = readRel("app/dashboard/layout.tsx");
+    assert.ok(layoutSrc.includes("min-w-0 flex-1 overflow-hidden"));
+    assert.ok(layoutSrc.includes("DashboardAIAssistant"));
+    assert.ok(!layoutSrc.includes('className="hidden md:flex items-center gap-2 pl-2 border-l'));
+
+    const aiSrc = readRel("components/DashboardAIAssistant.tsx");
+    assert.ok(aiSrc.includes("/api/v1/ai/assistant/chat"));
+    assert.ok(aiSrc.includes("/api/v1/ai/assistant/upload"));
+    assert.ok(aiSrc.includes("/api/v1/ai/assistant/escalate"));
+    assert.ok(aiSrc.includes("5 * 1024 * 1024"));
+
+    const supportSrc = readRel("app/support/page.tsx");
+    assert.ok(supportSrc.includes("/api/v1/platform/public/feedback"));
+    assert.ok(supportSrc.includes("HELP_GUIDES"));
+  });
 });
