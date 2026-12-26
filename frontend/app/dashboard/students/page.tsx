@@ -10,6 +10,7 @@ import {
   KeyRound, Copy, Check, MessageSquare, Ban, RefreshCw, Send, Lock
 } from "lucide-react";
 import { useInstitution } from "@/lib/institution";
+import StudentIdCard from "@/components/StudentIdCard";
 import { fetchWithTenant } from "@/lib/api-client";
 import { useAcademicClasses } from "@/lib/useAcademicClasses";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -37,7 +38,8 @@ interface StudentItem {
 
 export default function StudentsDirectoryPage() {
   const { language } = useLanguage();
-  const { name } = useInstitution();
+  const institution = useInstitution();
+  const { name } = institution;
   const { classNames: classes, getClassByName } = useAcademicClasses();
 
   const [students, setStudents] = useState<StudentItem[]>([]);
@@ -1507,6 +1509,25 @@ export default function StudentsDirectoryPage() {
                           </tbody>
                         </table>
                       )}
+                    </div>
+
+                    {/* Premium Digital Student ID Card */}
+                    <div className="mb-6 font-sans">
+                      <h4 className="font-bold text-[11px] uppercase border-b border-gray-200 pb-1 mb-3">
+                        Student Identity Card &amp; Passport Photo
+                      </h4>
+                      <StudentIdCard
+                        schoolName={institution.name || "Institution"}
+                        schoolLogoUrl={(institution as unknown as Record<string, string | null | undefined>).logo_url ?? null}
+                        schoolAddress={institution.address}
+                        studentName={profile360.student?.name || "Student"}
+                        studentIdCode={profile360.student?.roll_number || profile360.student?.admission_no || String(profile360.student?.id || "").slice(0, 8)}
+                        classNameLabel={profile360.student?.class_name || "Class"}
+                        section={profile360.student?.section}
+                        sessionLabel={profile360.student?.academic_year || "2026-27"}
+                        guardianPhone={profile360.student?.emergency_contact || profile360.student?.guardian_phone}
+                        photoUrl={profile360.student?.photo_url || profile360.student?.passport_photo_url}
+                      />
                     </div>
 
                     {/* Fee Clearance Ledger */}

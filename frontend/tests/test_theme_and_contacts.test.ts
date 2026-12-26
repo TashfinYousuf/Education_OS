@@ -82,4 +82,29 @@ describe("Public Theme Toggle & Contact Configuration Hygiene", () => {
     assert.ok(supportSrc.includes("/api/v1/platform/public/feedback"));
     assert.ok(supportSrc.includes("HELP_GUIDES"));
   });
+
+  it("installs official EducationOS & school assets, removes Review Draft, and mounts poster/tour/library/ID card", () => {
+    assert.ok(fs.existsSync(path.join(frontendRoot, "public/icons/educationos-logo.png")));
+    assert.ok(fs.existsSync(path.join(frontendRoot, "public/favicon.ico")));
+    assert.ok(fs.existsSync(path.join(frontendRoot, "public/images/kidsshine/logo.png")));
+    assert.ok(fs.existsSync(path.join(frontendRoot, "public/images/kidsshine/campus-building.jpg")));
+    assert.ok(fs.existsSync(path.join(frontendRoot, "public/images/kidsshine/admission-poster-2026-27.jpg")));
+
+    const footerSrc = readRel("components/public/PublicFooter.tsx");
+    assert.ok(!footerSrc.includes("(Review Draft)"), "PublicFooter must not display (Review Draft) badges");
+    assert.ok(footerSrc.includes("/icons/educationos-logo.png"));
+
+    const posterSrc = readRel("components/school-site/AdmissionPosterModal.tsx");
+    assert.ok(posterSrc.includes("2027-03-31"));
+    assert.ok(posterSrc.includes("ADMISSION_POSTER_SESSION_KEY"));
+
+    const cssSrc = readRel("app/globals.css");
+    assert.ok(cssSrc.includes(".eos-public-surface"));
+    assert.ok(cssSrc.includes(".school-site-surface"));
+
+    assert.ok(fs.existsSync(path.join(frontendRoot, "components/StudentIdCard.tsx")));
+    assert.ok(fs.existsSync(path.join(frontendRoot, "components/DashboardTourGuide.tsx")));
+    assert.ok(fs.existsSync(path.join(frontendRoot, "components/ui/ActionSuccessModal.tsx")));
+    assert.ok(fs.existsSync(path.join(frontendRoot, "app/dashboard/library/page.tsx")));
+  });
 });

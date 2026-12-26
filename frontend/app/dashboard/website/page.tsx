@@ -1647,36 +1647,70 @@ export default function UnifiedWebsiteAdminPage() {
                         </a>
                       )}
                     </div>
-                    {a.public_url && a.file_type !== "pdf" && (
-                      <div className="flex flex-wrap gap-1.5">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => setBrandMediaAsset("logo_url", a.public_url)}
-                          className="px-2 py-1 rounded bg-gray-100 dark:bg-white/10 text-[10px] font-semibold hover:bg-gray-200"
-                        >
-                          Set as Logo
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => setBrandMediaAsset("hero_image_url", a.public_url)}
-                          className="px-2 py-1 rounded bg-gray-100 dark:bg-white/10 text-[10px] font-semibold hover:bg-gray-200"
-                        >
-                          Set as Hero Photo
-                        </button>
-                        {targetAlbumId && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {a.public_url && a.file_type !== "pdf" && (
+                        <>
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => attachAssetToAlbum(a)}
-                            className="px-2 py-1 rounded bg-emerald-600 text-white text-[10px] font-semibold"
+                            onClick={() => setBrandMediaAsset("logo_url", a.public_url)}
+                            className="px-2 py-1 rounded bg-gray-100 dark:bg-white/10 text-[10px] font-semibold hover:bg-gray-200"
                           >
-                            + Add to Album
+                            Set as Logo
                           </button>
-                        )}
-                      </div>
-                    )}
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setBrandMediaAsset("hero_image_url", a.public_url)}
+                            className="px-2 py-1 rounded bg-gray-100 dark:bg-white/10 text-[10px] font-semibold hover:bg-gray-200"
+                          >
+                            Set as Hero Photo
+                          </button>
+                          {targetAlbumId && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => attachAssetToAlbum(a)}
+                              className="px-2 py-1 rounded bg-emerald-600 text-white text-[10px] font-semibold"
+                            >
+                              + Add to Album
+                            </button>
+                          )}
+                        </>
+                      )}
+                      <label className="px-2 py-1 rounded bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 text-[10px] font-semibold cursor-pointer hover:opacity-90">
+                        Replace
+                        <input
+                          type="file"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const fd = new FormData();
+                            fd.append("file", file);
+                            const res = await fetchWithTenant(`/api/v1/website/admin/media/${a.id}/replace`, {
+                              method: "PUT",
+                              body: fd,
+                            });
+                            if (res.ok) window.location.reload();
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={async () => {
+                          if (!window.confirm(`Delete "${a.file_name}" permanently?`)) return;
+                          const res = await fetchWithTenant(`/api/v1/website/admin/media/${a.id}`, {
+                            method: "DELETE",
+                          });
+                          if (res.ok) window.location.reload();
+                        }}
+                        className="px-2 py-1 rounded bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-semibold hover:bg-rose-100"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

@@ -6,6 +6,7 @@ import { Download, Bell, X, Smartphone } from "lucide-react";
 import { subscribeToPushNotifications, registerServiceWorker } from "@/lib/pushNotification";
 
 export const PWA_PROMPT_SESSION_KEY = "educationos_pwa_prompt_dismissed_v1";
+export const PWA_NOTIF_SESSION_KEY = "educationos_notif_prompt_seen_v1";
 
 function isDismissedThisSession(): boolean {
   try {
@@ -115,9 +116,22 @@ export default function PWAInstallPrompt() {
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
 
-    // Check if notifications already granted
+    // Check if notifications already granted; if default, surface subtle prompt at most once per session
     if (typeof window !== "undefined" && "Notification" in window) {
       setPushEnabled(Notification.permission === "granted");
+      try {
+        if (
+          Notification.permission === "default" &&
+          !isInStandaloneMode &&
+          window.sessionStorage.getItem(PWA_NOTIF_SESSION_KEY) !== "1" &&
+          !alreadyDismissed
+        ) {
+          window.sessionStorage.setItem(PWA_NOTIF_SESSION_KEY, "1");
+          setShowInstallBanner(true);
+        }
+      } catch {
+        // Ignore sessionStorage restrictions
+      }
     }
 
     return () => {

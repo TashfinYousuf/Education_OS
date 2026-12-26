@@ -372,7 +372,10 @@ export async function resolvePublicDomain(
   };
 
   let result = await attemptFetch();
-  // One quick retry on transient cold-start timeout / 5xx (never retries 404).
+  // Up to 2 retries on transient cold-start timeout / 5xx (never retries 404).
+  if (!result.ok && result.status >= 500) {
+    result = await attemptFetch();
+  }
   if (!result.ok && result.status >= 500) {
     result = await attemptFetch();
   }

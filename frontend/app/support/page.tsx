@@ -215,7 +215,7 @@ export default function SupportPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white font-sans">
+    <div className="eos-public-surface min-h-screen bg-slate-950 text-white font-sans transition-colors">
       <PublicNavbar />
 
       <main className="pt-32 pb-24 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto space-y-16">

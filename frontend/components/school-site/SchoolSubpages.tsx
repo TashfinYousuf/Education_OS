@@ -521,6 +521,53 @@ export function SchoolAdmissionsView({ site }: { site: PublicSiteBootstrap }) {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
+      {/* Official Admission Poster & Eye-Catching Online Application Banner */}
+      {(brand as unknown as Record<string, string | null | undefined>).admission_poster_url && (
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-5 sm:p-6 shadow-sm grid lg:grid-cols-5 gap-6 items-center">
+          <div className="lg:col-span-2 overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10 bg-[#0e2a4d]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={(brand as unknown as Record<string, string>).admission_poster_url}
+              alt={`${schoolName} Admission Poster`}
+              className="w-full h-auto object-contain"
+            />
+          </div>
+          <div className="lg:col-span-3 space-y-4">
+            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#D9A441]/20 text-[#173B67] dark:text-[#F6D78F]">
+              {isBn ? "অনলাইন ভর্তি আবেদন চলছে" : "Online Admissions Open"}
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#173B67] dark:text-white tracking-tight">
+              {isBn ? "আপনার সন্তানের ভর্তি আবেদন এখনই অনলাইনে সম্পন্ন করুন" : "Complete Your Child's Online Admission Application"}
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              {isBn
+                ? "অনলাইনে আবেদন করে তাৎক্ষণিক অস্থায়ী ভর্তি রসিদ, স্বচ্ছ ফি হিসাব এবং অনলাইন ছাড়ের সুবিধা পান।"
+                : "Apply online in minutes to view the official class-wise fee breakdown, online discount eligibility, and receive your instant provisional receipt."}
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Link
+                href={href("/admissions/apply")}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#D9A441] hover:bg-[#e5b352] text-[#0f2645] text-sm font-extrabold shadow-md transition-colors"
+              >
+                <span>{isBn ? "অনলাইনে আবেদন করুন" : "Apply Online Now"}</span>
+                <ArrowRight size={16} />
+              </Link>
+              {whatsappHref && (
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#477C68] hover:bg-[#3c6a58] text-white text-sm font-bold transition-colors"
+                >
+                  <MessageCircle size={16} />
+                  <span>{isBn ? "হোয়াটসঅ্যাপ হেল্প" : "WhatsApp Help"}</span>
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Header Banner */}
       <div className="rounded-3xl bg-[#173B67] text-[#FAF9F5] p-8 sm:p-10 space-y-4 border-b-4 border-[#D9A441]">
         <span className="inline-block px-3 py-1 rounded-full bg-[#D9A441]/20 text-[#F3CF7A] text-xs font-bold">

@@ -310,3 +310,66 @@ def test_promotion_engine_decimal_math_tenant_restriction_idempotency_and_caps(m
         )
 
     assert mem_db.query(BillingAuditLog).filter(BillingAuditLog.action == "PROMOTION_REDEEMED").count() == 1
+
+
+# ---------------------------------------------------------------------------
+# 4. Smart Library Catalog, Stock & Borrow Token Lifecycle (Tenant-Isolated)
+# ---------------------------------------------------------------------------
+
+def test_library_catalog_stock_and_token_lifecycle_with_tenant_isolation(mem_db):
+    from app.api.endpoints.library import (
+        LibraryBookCreate,
+        LibraryTokenIssue,
+        create_library_book,
+        delete_library_book,
+        issue_library_token,
+        list_library_catalog,
+        return_library_token,
+    )
+
+    tenant_a = str(uuid.uuid4())
+    tenant_b = str(uuid.uuid4())
+    admin_a = {"user_id": "admin-a", "role": "admin"}
+    student_a = {"user_id": "stu-a", "role": "student"}
+    student_b = {"user_id": "stu-b", "role": "student"}
+
+    created = create_library_book(
+        LibraryBookCreate(
+            title="NCTB Science Class 5",
+            author="NCTB Bangladesh",
+            category="Science",
+            total_copies=2,
+            pdf_url="https://example.org/science5.pdf",
+        ),
+        db=mem_db,
+        tenant_id=tenant_a,
+        claims=admin_a,
+    )
+    assert created["available_copies"] == 2
+
+    # Tenant B cannot see Tenant A's books
+    cat_b = list_library_catalog(db=mem_db, tenant_id=tenant_b, claims=student_b)
+    assert cat_b["books"] == []
+
+    # Issue borrow token -> available copies drops to 1
+    tok = issue_library_token(
+        LibraryTokenIssue(book_id=created["book_id"], student_name="Ayaan", student_id="stu-a", due_days=10),
+        db=mem_db,
+        tenant_id=tenant_a,
+        claims=student_a,
+    )
+    assert tok["token_code"].startswith("LIB-")
+    cat_a = list_library_catalog(db=mem_db, tenant_id=tenant_a, claims=student_a)
+    assert cat_a["books"][0]["available_copies"] == 1
+    assert len(cat_a["tokens"]) == 1
+
+    # Return token -> available copies restored to 2
+    ret = return_library_token(tok["token_code"], db=mem_db, tenant_id=tenant_a, claims=admin_a)
+    assert ret["status"] == "RETURNED"
+    cat_a2 = list_library_catalog(db=mem_db, tenant_id=tenant_a, claims=admin_a)
+    assert cat_a2["books"][0]["available_copies"] == 2
+
+    # Delete book
+    deleted = delete_library_book(created["book_id"], db=mem_db, tenant_id=tenant_a, claims=admin_a)
+    assert deleted["status"] == "deleted"
+

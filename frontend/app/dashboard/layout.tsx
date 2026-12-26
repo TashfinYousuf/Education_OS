@@ -15,12 +15,13 @@ import {
   LayoutDashboard, Users, GraduationCap, BookOpen, 
   Settings as SettingsIcon, LogOut, Fingerprint, Trophy, School, 
   Menu, ChevronLeft, Globe, ShieldCheck, MessageSquare, Building2, Phone, Wallet, ShieldAlert,
-  Languages, Mic, HelpCircle, CalendarCheck, BrainCircuit, Sparkles, UserPlus
+  Languages, Mic, HelpCircle, CalendarCheck, BrainCircuit, Sparkles, UserPlus, Compass, Library
 } from "lucide-react";
 import RoleRouteGuard from "@/components/RoleRouteGuard";
 import OfflineBanner from "@/components/OfflineBanner";
 import ThemeToggle from "@/components/ThemeToggle";
 import DashboardAIAssistant from "@/components/DashboardAIAssistant";
+import DashboardTourGuide, { tourStorageKey } from "@/components/DashboardTourGuide";
 import { normalizeRole } from "@/lib/permissions";
 
 interface NavItem {
@@ -48,6 +49,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
+  const [isTourOpen, setIsTourOpen] = useState(false);
   const [subStatus, setSubStatus] = useState<{
     status: string;
     is_active: boolean;
@@ -78,6 +80,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       setMounted(true);
       setUserRole(role);
       setUserName(name);
+      try {
+        if (window.localStorage.getItem(tourStorageKey(role)) !== "1") {
+          setIsTourOpen(true);
+        }
+      } catch {
+        // Ignore storage errors
+      }
     });
 
     if (role === "admin") {
@@ -259,6 +268,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         title: language === "EN" ? "Institution & Staff" : "প্রতিষ্ঠান ও শিক্ষক",
         items: [
           { name: language === "EN" ? "Website & CMS" : "প্রতিষ্ঠানের ওয়েবসাইট", href: "/dashboard/website", icon: Globe },
+          { name: language === "EN" ? "Smart Library" : "স্মার্ট লাইব্রেরি", href: "/dashboard/library", icon: Library },
           { name: language === "EN" ? "Admissions" : "ভর্তি কার্যক্রম", href: "/dashboard/admissions", icon: UserPlus },
           { name: language === "EN" ? "Educators" : "শিক্ষকবৃন্দ", href: "/dashboard/teachers", icon: GraduationCap },
           { name: language === "EN" ? "Curriculum" : "পাঠ্যক্রম ও রুটিন", href: "/dashboard/academic", icon: BookOpen },
@@ -294,11 +304,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         "/dashboard/academic",
         "/dashboard/guardians",
         "/dashboard/voice-diary",
+        "/dashboard/library",
         "/dashboard/profile",
       ],
       student: [
         "/dashboard",
         "/dashboard/learning",
+        "/dashboard/library",
         "/dashboard/attendance",
         "/dashboard/live-exams",
         "/dashboard/doubt-solver",
@@ -310,6 +322,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       ],
       guardian: [
         "/dashboard",
+        "/dashboard/library",
         "/dashboard/results",
         "/dashboard/attendance",
         "/dashboard/finance",
@@ -388,9 +401,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             onClick={() => setIsMobileOpen(false)}
             className="flex items-center gap-3 overflow-hidden hover:opacity-80 transition-opacity"
           >
-            <div className="p-2 bg-blue-50 dark:bg-white/5 rounded-xl border border-blue-100 dark:border-white/10 shadow-sm">
-              <School className="text-blue-600 dark:text-purple-400 w-5 h-5 flex-shrink-0" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icons/educationos-logo.png"
+              alt="EducationOS"
+              width={36}
+              height={36}
+              className="w-9 h-9 rounded-xl object-cover shadow-sm shrink-0"
+            />
             {(!isCollapsed || isMobileOpen) && (
               <h1 className="text-xl font-bold tracking-tight text-gray-900 dark:text-white whitespace-nowrap">
                 {currentWorkspace?.type === "academy" ? "AcademyOS" : "EducationOS"}
@@ -584,6 +602,18 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               </button>
             )}
 
+            {/* Guided System Tour Trigger */}
+            <button
+              type="button"
+              onClick={() => setIsTourOpen(true)}
+              aria-label="Open guided system tour"
+              title={language === "EN" ? "Quick System Tour" : "সিস্টেম ট্যুর গাইড"}
+              className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-semibold hover:bg-gray-50 dark:hover:bg-white/5 transition-colors bg-white dark:bg-black/40 text-gray-700 dark:text-gray-300 shadow-sm shrink-0"
+            >
+              <Compass size={14} className="text-indigo-500" />
+              <span className="hidden lg:inline">{language === "EN" ? "Tour" : "গাইড"}</span>
+            </button>
+
             {/* Global Theme Toggle (Light / Dark / System) */}
             <ThemeToggle />
 
@@ -632,6 +662,15 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
       {/* Secure Role-Aware EducationOS AI Assistant */}
       {mounted && <DashboardAIAssistant userRole={userRole} />}
+
+      {/* Interactive Role-Specific Guided Onboarding Tour */}
+      {mounted && (
+        <DashboardTourGuide
+          userRole={userRole}
+          open={isTourOpen}
+          onClose={() => setIsTourOpen(false)}
+        />
+      )}
     </div>
   );
 }
