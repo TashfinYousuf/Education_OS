@@ -7,27 +7,34 @@ import { useLanguage } from "@/components/providers";
 import { LEGAL_POLICIES } from "@/lib/legal-policies";
 
 export default function PublicFooter() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const isBn = language === "BN";
 
   return (
-    <footer className="bg-slate-950 border-t border-slate-900 text-slate-400 text-sm">
+    <footer className="bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-900 text-slate-600 dark:text-slate-400 text-sm transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="grid grid-cols-2 md:grid-cols-5 gap-8 lg:gap-12 mb-16">
           {/* Col 1: Brand Info */}
           <div className="col-span-2 space-y-4">
             <Link href="/" className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
-                <School className="w-5 h-5" />
-              </div>
-              <span className="font-extrabold text-xl text-white tracking-tight">
-                Education<span className="text-indigo-400">OS</span>
+              <img
+                src="/icons/educationos-logo.png"
+                alt="EducationOS Logo"
+                width={36}
+                height={36}
+                className="w-9 h-9 rounded-xl object-cover shadow-md shadow-indigo-500/20"
+              />
+              <span className="font-extrabold text-xl text-slate-900 dark:text-white tracking-tight">
+                Education<span className="text-indigo-600 dark:text-indigo-400">OS</span>
               </span>
             </Link>
-            <p className="text-slate-400 text-sm leading-relaxed max-w-sm">
-              The multi-tenant institutional operating platform built for schools, colleges, and coaching academies in Bangladesh.
+            <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed max-w-sm">
+              {isBn
+                ? "বাংলাদেশের স্কুল, কলেজ ও কোচিং একাডেমির জন্য তৈরি মাল্টি-টেন্যান্ট প্রাতিষ্ঠানিক অপারেটিং প্ল্যাটফর্ম।"
+                : "The multi-tenant institutional operating platform built for schools, colleges, and coaching academies in Bangladesh."}
             </p>
-            <div className="flex items-center gap-2 text-xs text-slate-400 pt-2">
-              <ShieldCheck size={16} className="text-emerald-400" />
+            <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 pt-2">
+              <ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400" />
               <span>PostgreSQL RLS Isolation • Role-Based Access Control</span>
             </div>
           </div>
@@ -98,21 +105,20 @@ export default function PublicFooter() {
 
           {/* Col 4: Legal & Trust */}
           <div className="space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-white">Legal &amp; Trust</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-900 dark:text-white">
+              {isBn ? "আইনি ও নিরাপত্তা" : "Legal & Trust"}
+            </h3>
             <ul className="space-y-2">
               {Object.values(LEGAL_POLICIES).map((policy) => (
                 <li key={policy.id}>
-                  <Link href={policy.path} className="hover:text-indigo-400 transition-colors">
-                    {policy.shortLabel}{" "}
-                    {policy.status !== "PUBLISHED" && (
-                      <span className="text-[10px] text-amber-400 font-mono">(Review Draft)</span>
-                    )}
+                  <Link href={policy.path} className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+                    {policy.shortLabel}
                   </Link>
                 </li>
               ))}
               <li>
-                <Link href="/contact" className="hover:text-indigo-400 transition-colors">
-                  Contact & Campus Demo
+                <Link href="/contact" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+                  {isBn ? "যোগাযোগ ও ক্যাম্পাস ডেমো" : "Contact & Campus Demo"}
                 </Link>
               </li>
             </ul>

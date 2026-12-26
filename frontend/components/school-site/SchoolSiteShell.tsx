@@ -32,6 +32,7 @@ import {
 import { SchoolMotionProvider } from "@/components/school-site/MotionPrimitives";
 import { SchoolSiteProvider } from "@/components/school-site/SchoolSiteContext";
 import ThemeToggle from "@/components/ThemeToggle";
+import AdmissionPosterModal from "@/components/school-site/AdmissionPosterModal";
 
 interface SchoolSiteShellProps {
   site: PublicSiteBootstrap;
@@ -201,7 +202,7 @@ export default function SchoolSiteShell({
         previewToken={previewToken}
       >
         <div
-          className="min-h-screen flex flex-col bg-white text-[var(--site-text,#263445)] selection:bg-[#D9A441]/30"
+          className="school-site-surface min-h-screen flex flex-col bg-white dark:bg-[#0b1220] text-[var(--site-text,#263445)] dark:text-slate-100 selection:bg-[#D9A441]/30 transition-colors"
           style={
             {
               "--site-navy": themeNavy,
@@ -546,6 +547,14 @@ export default function SchoolSiteShell({
             )}
           </header>
 
+          {/* Official Session Admission Poster Modal (auto-expires March 31, 2027; max once/session) */}
+          <AdmissionPosterModal
+            posterUrl={(brand as unknown as Record<string, string | null | undefined>).admission_poster_url}
+            schoolName={schoolName}
+            applyHref={href("/admissions/apply")}
+            isBn={isBn}
+          />
+
           {/* Main Content */}
           <main className="flex-1">{children}</main>
 
@@ -759,10 +768,10 @@ export default function SchoolSiteShell({
                   {isBn ? "সর্বস্বত্ব সংরক্ষিত।" : "All rights reserved."}
                 </span>
                 <div className="flex items-center gap-4">
-                  <Link href="/legal/privacy" className="hover:text-white">
+                  <Link href={href("/privacy")} className="hover:text-white">
                     {isBn ? "গোপনীয়তা নীতি" : "Privacy"}
                   </Link>
-                  <Link href="/legal/terms" className="hover:text-white">
+                  <Link href={href("/terms")} className="hover:text-white">
                     {isBn ? "শর্তাবলি" : "Terms"}
                   </Link>
                   <Link href="/" className="hover:text-white">

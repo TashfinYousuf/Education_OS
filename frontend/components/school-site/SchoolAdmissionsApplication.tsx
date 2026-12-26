@@ -153,6 +153,7 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
   const [manualSubmitting, setManualSubmitting] = useState(false);
   const [manualError, setManualError] = useState("");
   const [manualSuccess, setManualSuccess] = useState<{ submission_id: string; payment_status: string; message: string } | null>(null);
+  const [studentPhotoPreview, setStudentPhotoPreview] = useState<string | null>(null);
   const [copiedRef, setCopiedRef] = useState(false);
 
   const selectedSession = sessions.find((item) => item.id === form.session_id);
@@ -165,7 +166,8 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
     let cancelled = false;
     async function loadOptions() {
       try {
-        const response = await fetch(resolveApiUrl("/api/v1/public/site/admissions/options"), {
+        const qs = site.slug ? `?slug=${encodeURIComponent(site.slug)}` : "";
+        const response = await fetch(resolveApiUrl(`/api/v1/public/site/admissions/options${qs}`), {
           method: "GET",
           cache: "no-store",
           headers: { Accept: "application/json" },
@@ -204,6 +206,7 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
       class_name: form.class_name,
       medium: form.medium,
       channel: "ONLINE",
+      ...(site.slug ? { slug: site.slug } : {}),
     });
     fetch(resolveApiUrl(`/api/v1/public/site/admissions/quote?${qs.toString()}`), {
       method: "GET",
@@ -394,13 +397,23 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
                 </button>
               </div>
             </div>
-            <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-              <div><p className="text-xs font-semibold text-slate-500">{isBn ? "আবেদন রেফারেন্স" : "Application Reference"}</p><p className="font-mono text-lg font-extrabold text-[#173B67]">{result.application_number}</p></div>
-              {prov?.receipt_number && (
-                <div><p className="text-xs font-semibold text-slate-500">{isBn ? "অস্থায়ী রশিদ নম্বর" : "Provisional Receipt No."}</p><p className="font-mono text-lg font-extrabold text-[#173B67]">{prov.receipt_number}</p></div>
+            <div className="mt-4 flex flex-col sm:flex-row items-start gap-4">
+              {studentPhotoPreview && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={studentPhotoPreview}
+                  alt={`${form.student_name} passport photo`}
+                  className="w-20 h-24 rounded-xl object-cover border-2 border-[#173B67]/20 bg-white shadow-xs shrink-0"
+                />
               )}
-              <div><p className="text-xs font-semibold text-slate-500">{isBn ? "শ্রেণি ও শিক্ষাবর্ষ" : "Class & Academic Year"}</p><p className="font-semibold text-slate-800">{result.class_name} · {result.academic_year}</p></div>
-              <div><p className="text-xs font-semibold text-slate-500">{isBn ? "পেমেন্ট অবস্থা" : "Payment Status"}</p><p className="font-semibold text-amber-900">{manualSuccess?.payment_status || result.payment_status || "PENDING"}</p></div>
+              <div className="flex-1 grid gap-3 text-sm sm:grid-cols-2 w-full">
+                <div><p className="text-xs font-semibold text-slate-500">{isBn ? "আবেদন রেফারেন্স" : "Application Reference"}</p><p className="font-mono text-lg font-extrabold text-[#173B67]">{result.application_number}</p></div>
+                {prov?.receipt_number && (
+                  <div><p className="text-xs font-semibold text-slate-500">{isBn ? "অস্থায়ী রশিদ নম্বর" : "Provisional Receipt No."}</p><p className="font-mono text-lg font-extrabold text-[#173B67]">{prov.receipt_number}</p></div>
+                )}
+                <div><p className="text-xs font-semibold text-slate-500">{isBn ? "শ্রেণি ও শিক্ষাবর্ষ" : "Class & Academic Year"}</p><p className="font-semibold text-slate-800">{result.class_name} · {result.academic_year}</p></div>
+                <div><p className="text-xs font-semibold text-slate-500">{isBn ? "পেমেন্ট অবস্থা" : "Payment Status"}</p><p className="font-semibold text-amber-900">{manualSuccess?.payment_status || result.payment_status || "PENDING"}</p></div>
+              </div>
             </div>
             <p className="mt-4 text-xs leading-5 text-amber-900">
               {prov?.disclaimer || result.message}
@@ -556,6 +569,40 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
               <label className="sm:col-span-2"><span className={labelClass}>{isBn ? "শিক্ষার্থীর পূর্ণ নাম *" : "Student's full name *"}</span><input className={fieldClass} value={form.student_name} onChange={(e) => update("student_name", e.target.value)} autoComplete="name" maxLength={200} /></label>
               <label><span className={labelClass}>{isBn ? "জন্মতারিখ *" : "Date of birth *"}</span><input className={fieldClass} type="date" value={form.date_of_birth} onChange={(e) => update("date_of_birth", e.target.value)} /></label>
               <label><span className={labelClass}>{isBn ? "লিঙ্গ *" : "Gender *"}</span><select className={fieldClass} value={form.gender} onChange={(e) => update("gender", e.target.value as ApplicationForm["gender"])}><option value="Male">{isBn ? "ছেলে" : "Male"}</option><option value="Female">{isBn ? "মেয়ে" : "Female"}</option><option value="Other">{isBn ? "অন্যান্য" : "Other"}</option></select></label>
+              <div className="sm:col-span-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-wrap items-center gap-4">
+                {studentPhotoPreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={studentPhotoPreview}
+                    alt="Student passport preview"
+                    className="w-16 h-20 rounded-xl object-cover border border-slate-300 bg-white shrink-0"
+                  />
+                ) : (
+                  <div className="w-16 h-20 rounded-xl border border-dashed border-slate-300 bg-white flex items-center justify-center text-[10px] text-slate-400 text-center px-1 shrink-0">
+                    {isBn ? "পাসপোর্ট ছবি" : "Passport Photo"}
+                  </div>
+                )}
+                <div className="flex-1 min-w-[200px] space-y-1">
+                  <label className="block text-xs font-bold text-[#173B67]">
+                    {isBn ? "শিক্ষার্থীর পাসপোর্ট সাইজ ছবি (ভর্তি রশিদে যুক্ত হবে)" : "Student Passport-Size Photo (included on admission receipt)"}
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (!f || f.size > 2 * 1024 * 1024) return;
+                      const reader = new FileReader();
+                      reader.onload = () => setStudentPhotoPreview(typeof reader.result === "string" ? reader.result : null);
+                      reader.readAsDataURL(f);
+                    }}
+                    className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#173B67] file:text-white file:text-xs file:font-semibold"
+                  />
+                  <p className="text-[11px] text-slate-500">
+                    {isBn ? "JPG/PNG, সর্বোচ্চ ২ মেগাবাইট।" : "JPG or PNG, max 2 MB."}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         )}

@@ -133,13 +133,32 @@ PLAN_FEATURES = {
     ],
 }
 
-# Features that remain accessible during NON-DESTRUCTIVE SUSPENSION (read-only mode)
+# Features that remain accessible during NON-DESTRUCTIVE SUSPENSION / EXPIRY.
+# A platform subscription expiry MUST NEVER take down a school's public website,
+# public admission lead capture, or billing renewal path.
+PUBLIC_ISOLATED_FEATURES = {
+    "public_website",
+    "public_admission_leads",
+    "billing_management",
+}
+
 READ_ONLY_FALLBACK_FEATURES = {
     "student_directory",
     "report_cards",
     "attendance_view",
     "school_profile",
+    *PUBLIC_ISOLATED_FEATURES,
 }
+
+SUBSCRIPTION_STATES = (
+    "TRIALING",
+    "ACTIVE",
+    "GRACE_PERIOD",
+    "PAST_DUE",
+    "SUSPENDED",
+    "CANCELLED",
+    "EXPIRED",
+)
 
 GRACE_PERIOD_DAYS = 7
 
@@ -213,6 +232,30 @@ class EntitlementService:
         return new_status
 
     @classmethod
+    def get_subscription_isolation_matrix(
+        cls,
+        db: Session,
+        tenant_id: str,
+        now: Optional[datetime.datetime] = None,
+    ) -> Dict[str, Any]:
+        """
+        Separates public tenant website/lead capture from SaaS subscription expiry.
+        A trial or package expiry NEVER removes a school's public website or admission leads.
+        """
+        lifecycle_status = cls.evaluate_subscription_lifecycle(db, str(tenant_id), now)
+        restricted = lifecycle_status in ("SUSPENDED", "EXPIRED", "CANCELLED")
+        in_grace = lifecycle_status in ("GRACE_PERIOD", "PAST_DUE")
+        return {
+            "subscription_status": lifecycle_status,
+            "public_website_available": True,
+            "public_admission_leads_available": True,
+            "billing_actions_available": True,
+            "admin_read_only": restricted,
+            "premium_features_available": lifecycle_status in ("TRIALING", "ACTIVE", "GRACE_PERIOD"),
+            "grace_or_past_due": in_grace,
+        }
+
+    @classmethod
     def has_entitlement(
         cls,
         db: Session,
@@ -248,8 +291,13 @@ class EntitlementService:
         # 2. Subscription Lifecycle Check
         status = cls.evaluate_subscription_lifecycle(db, tid, now)
         if status in ("SUSPENDED", "EXPIRED", "CANCELLED"):
-            # Non-destructive: read-only features remain accessible
+            # Non-destructive: read-only & public website/admission features remain accessible
             return feature_key in READ_ONLY_FALLBACK_FEATURES
+        if status == "PAST_DUE":
+            # Past-due accounts keep core read-only + public site + billing; block premium writes
+            if feature_key in READ_ONLY_FALLBACK_FEATURES:
+                return True
+            return feature_key in {"attendance_ledger", "fee_receipts"}
 
         # 3. Plan-based Feature Lookup
         sub = db.query(InstitutionSubscription).filter(InstitutionSubscription.tenant_id == tid).first()

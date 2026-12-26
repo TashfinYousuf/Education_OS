@@ -40,10 +40,14 @@ describe("Public Theme Toggle & Contact Configuration Hygiene", () => {
     assert.ok(!supportSrc.includes("Stage 12.8"));
   });
 
-  it("mounts ThemeToggle in SchoolSiteShell for public tenant websites", () => {
+  it("mounts ThemeToggle in SchoolSiteShell and PublicNavbar for both tenant and platform sites", () => {
     const shellSrc = readRel("components/school-site/SchoolSiteShell.tsx");
     assert.ok(shellSrc.includes('import ThemeToggle from "@/components/ThemeToggle"'));
     assert.ok(shellSrc.includes("<ThemeToggle />"));
+
+    const navSrc = readRel("components/public/PublicNavbar.tsx");
+    assert.ok(navSrc.includes('import ThemeToggle from "@/components/ThemeToggle"'));
+    assert.ok(navSrc.includes("<ThemeToggle />"));
   });
 
   it("implements Light/Dark/System cycling with mount guard and accessible aria-label in ThemeToggle", () => {
@@ -55,5 +59,52 @@ describe("Public Theme Toggle & Contact Configuration Hygiene", () => {
     assert.ok(toggleSrc.includes("if (!mounted)"));
     assert.ok(toggleSrc.includes("aria-label="));
     assert.ok(toggleSrc.includes('type="button"'));
+  });
+
+  it("persists PWAInstallPrompt dismissal per browser session and fixes mobile dashboard header", () => {
+    const pwaSrc = readRel("components/PWAInstallPrompt.tsx");
+    assert.ok(pwaSrc.includes("PWA_PROMPT_SESSION_KEY"));
+    assert.ok(pwaSrc.includes("window.sessionStorage.setItem"));
+    assert.ok(pwaSrc.includes("!dismissedForSession"));
+
+    const layoutSrc = readRel("app/dashboard/layout.tsx");
+    assert.ok(layoutSrc.includes("min-w-0 flex-1 overflow-hidden"));
+    assert.ok(layoutSrc.includes("DashboardAIAssistant"));
+    assert.ok(!layoutSrc.includes('className="hidden md:flex items-center gap-2 pl-2 border-l'));
+
+    const aiSrc = readRel("components/DashboardAIAssistant.tsx");
+    assert.ok(aiSrc.includes("/api/v1/ai/assistant/chat"));
+    assert.ok(aiSrc.includes("/api/v1/ai/assistant/upload"));
+    assert.ok(aiSrc.includes("/api/v1/ai/assistant/escalate"));
+    assert.ok(aiSrc.includes("5 * 1024 * 1024"));
+
+    const supportSrc = readRel("app/support/page.tsx");
+    assert.ok(supportSrc.includes("/api/v1/platform/public/feedback"));
+    assert.ok(supportSrc.includes("HELP_GUIDES"));
+  });
+
+  it("installs official EducationOS & school assets, removes Review Draft, and mounts poster/tour/library/ID card", () => {
+    assert.ok(fs.existsSync(path.join(frontendRoot, "public/icons/educationos-logo.png")));
+    assert.ok(fs.existsSync(path.join(frontendRoot, "public/favicon.ico")));
+    assert.ok(fs.existsSync(path.join(frontendRoot, "public/images/kidsshine/logo.png")));
+    assert.ok(fs.existsSync(path.join(frontendRoot, "public/images/kidsshine/campus-building.jpg")));
+    assert.ok(fs.existsSync(path.join(frontendRoot, "public/images/kidsshine/admission-poster-2026-27.jpg")));
+
+    const footerSrc = readRel("components/public/PublicFooter.tsx");
+    assert.ok(!footerSrc.includes("(Review Draft)"), "PublicFooter must not display (Review Draft) badges");
+    assert.ok(footerSrc.includes("/icons/educationos-logo.png"));
+
+    const posterSrc = readRel("components/school-site/AdmissionPosterModal.tsx");
+    assert.ok(posterSrc.includes("2027-03-31"));
+    assert.ok(posterSrc.includes("ADMISSION_POSTER_SESSION_KEY"));
+
+    const cssSrc = readRel("app/globals.css");
+    assert.ok(cssSrc.includes(".eos-public-surface"));
+    assert.ok(cssSrc.includes(".school-site-surface"));
+
+    assert.ok(fs.existsSync(path.join(frontendRoot, "components/StudentIdCard.tsx")));
+    assert.ok(fs.existsSync(path.join(frontendRoot, "components/DashboardTourGuide.tsx")));
+    assert.ok(fs.existsSync(path.join(frontendRoot, "components/ui/ActionSuccessModal.tsx")));
+    assert.ok(fs.existsSync(path.join(frontendRoot, "app/dashboard/library/page.tsx")));
   });
 });

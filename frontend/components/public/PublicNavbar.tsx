@@ -17,6 +17,7 @@ import {
   Languages
 } from "lucide-react";
 import { useLanguage } from "@/components/providers";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default function PublicNavbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -43,25 +44,29 @@ export default function PublicNavbar() {
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled
-          ? "bg-slate-950/90 backdrop-blur-md border-b border-white/10 shadow-lg shadow-black/40"
-          : "bg-transparent border-b border-transparent"
+          ? "bg-white/95 dark:bg-slate-950/90 backdrop-blur-md border-b border-slate-200 dark:border-white/10 shadow-md dark:shadow-black/40"
+          : "bg-white/80 dark:bg-slate-950/75 backdrop-blur-md border-b border-slate-200/70 dark:border-white/5"
       }`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 lg:px-6">
+        <div className="flex items-center justify-between gap-2 h-20">
           {/* Brand Logo */}
           <Link
             href="/"
-            className="flex items-center gap-3 group focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-lg p-1"
+            className="flex items-center gap-2.5 shrink-0 group focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-lg p-1"
             aria-label="EducationOS Homepage"
           >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-500 flex items-center justify-center shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
-              <School className="w-6 h-6 text-white" />
-            </div>
+            <img
+              src="/icons/educationos-logo.png"
+              alt="EducationOS Logo"
+              width={40}
+              height={40}
+              className="w-10 h-10 rounded-xl object-cover shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform shrink-0"
+            />
             <div className="flex flex-col">
-              <span className="font-extrabold text-xl tracking-tight text-white flex items-center gap-1.5">
-                Education<span className="text-indigo-400">OS</span>
-                <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
+              <span className="font-extrabold text-lg xl:text-xl tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5 whitespace-nowrap">
+                Education<span className="text-indigo-600 dark:text-indigo-400">OS</span>
+                <span className="hidden xl:inline-flex text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">
                   Enterprise
                 </span>
               </span>
@@ -69,14 +74,14 @@ export default function PublicNavbar() {
           </Link>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-1" aria-label="Main Navigation">
+          <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 min-w-0" aria-label="Main Navigation">
             {/* Solutions Dropdown */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setSolutionsOpen(!solutionsOpen)}
                 onBlur={() => setTimeout(() => setSolutionsOpen(false), 200)}
-                className="flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-300 hover:text-white rounded-lg hover:bg-white/5 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="flex items-center gap-1 px-2.5 xl:px-3 py-2 text-xs xl:text-sm font-medium text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 transition-colors whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 aria-expanded={solutionsOpen}
                 aria-haspopup="true"
               >
@@ -133,10 +138,10 @@ export default function PublicNavbar() {
 
             <Link
               href="/features"
-              className={`px-3.5 py-2 text-sm font-medium rounded-lg transition-colors ${
+              className={`px-2.5 py-1.5 text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap ${
                 pathname === "/features"
-                  ? "text-indigo-400 bg-indigo-500/10"
-                  : "text-slate-300 hover:text-white hover:bg-white/5"
+                  ? "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10"
+                  : "text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5"
               }`}
             >
               {t("nav.features")}
@@ -144,10 +149,10 @@ export default function PublicNavbar() {
 
             <Link
               href="/pricing"
-              className={`px-3.5 py-2 text-sm font-medium rounded-lg transition-colors ${
+              className={`px-2.5 py-1.5 text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap ${
                 pathname === "/pricing"
-                  ? "text-indigo-400 bg-indigo-500/10"
-                  : "text-slate-300 hover:text-white hover:bg-white/5"
+                  ? "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10"
+                  : "text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5"
               }`}
             >
               {t("nav.pricing")}
@@ -155,10 +160,10 @@ export default function PublicNavbar() {
 
             <Link
               href="/technology"
-              className={`px-3.5 py-2 text-sm font-medium rounded-lg transition-colors ${
+              className={`px-2.5 py-1.5 text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap ${
                 pathname === "/technology"
-                  ? "text-indigo-400 bg-indigo-500/10"
-                  : "text-slate-300 hover:text-white hover:bg-white/5"
+                  ? "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10"
+                  : "text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5"
               }`}
             >
               {t("nav.technology")}
@@ -166,10 +171,10 @@ export default function PublicNavbar() {
 
             <Link
               href="/security"
-              className={`px-3.5 py-2 text-sm font-medium rounded-lg transition-colors ${
+              className={`px-2.5 py-1.5 text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap ${
                 pathname === "/security"
-                  ? "text-indigo-400 bg-indigo-500/10"
-                  : "text-slate-300 hover:text-white hover:bg-white/5"
+                  ? "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10"
+                  : "text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5"
               }`}
             >
               {t("nav.security")}
@@ -177,49 +182,53 @@ export default function PublicNavbar() {
 
             <Link
               href="/docs"
-              className={`px-3.5 py-2 text-sm font-medium rounded-lg transition-colors ${
+              className={`px-2.5 py-1.5 text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap ${
                 pathname === "/docs"
-                  ? "text-indigo-400 bg-indigo-500/10"
-                  : "text-slate-300 hover:text-white hover:bg-white/5"
+                  ? "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10"
+                  : "text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5"
               }`}
             >
-              {t("nav.docs")}
+              {language === "BN" ? "ডক্স" : "Docs"}
             </Link>
           </nav>
 
           {/* Right Action Buttons */}
-          <div className="hidden lg:flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-2 shrink-0">
+            <ThemeToggle />
+
             {/* Language Switcher */}
             <button
               type="button"
               onClick={toggleLanguage}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full bg-slate-900 border border-slate-700 text-slate-300 hover:text-white hover:border-slate-500 transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500 transition-all shrink-0 whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-indigo-500"
               aria-label={`Switch language to ${language === "EN" ? "Bangla" : "English"}`}
             >
-              <Languages size={13} className="text-indigo-400" />
+              <Languages size={13} className="text-indigo-600 dark:text-indigo-400" />
               <span>{language === "EN" ? "বাংলা" : "EN"}</span>
             </button>
 
             {/* Login Link */}
             <Link
               href="/login"
-              className="px-4 py-2 text-sm font-medium text-slate-200 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+              className="px-2.5 py-2 text-[13px] font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg transition-colors shrink-0 whitespace-nowrap"
             >
-              {t("nav.login")}
+              {language === "BN" ? "লগইন" : "Login"}
             </Link>
 
-            {/* Start Trial CTA */}
+            {/* Request Demo CTA — always fully visible with shrink-0 & whitespace-nowrap */}
             <Link
               href="/onboard"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 via-indigo-500 to-blue-600 hover:from-indigo-500 hover:to-blue-500 shadow-md shadow-indigo-500/25 transition-all hover:scale-[1.02] active:scale-[0.98]"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs xl:text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 via-indigo-500 to-blue-600 hover:from-indigo-500 hover:to-blue-500 shadow-md shadow-indigo-500/25 transition-all hover:scale-[1.02] active:scale-[0.98] shrink-0 whitespace-nowrap"
             >
-              <Sparkles size={14} className="text-indigo-200" />
-              <span>{t("nav.getStarted")}</span>
+              <Sparkles size={14} className="text-indigo-200 shrink-0" />
+              <span>{language === "BN" ? "ডেমো ও অনবোর্ড" : "Request Demo"}</span>
             </Link>
           </div>
 
           {/* Mobile Menu Hamburger Button */}
           <div className="flex items-center gap-2 lg:hidden">
+            <ThemeToggle />
+
             <button
               type="button"
               onClick={toggleLanguage}

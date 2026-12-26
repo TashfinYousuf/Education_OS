@@ -15,11 +15,13 @@ import {
   LayoutDashboard, Users, GraduationCap, BookOpen, 
   Settings as SettingsIcon, LogOut, Fingerprint, Trophy, School, 
   Menu, ChevronLeft, Globe, ShieldCheck, MessageSquare, Building2, Phone, Wallet, ShieldAlert,
-  Languages, Mic, HelpCircle, CalendarCheck, BrainCircuit, Sparkles, UserPlus
+  Languages, Mic, HelpCircle, CalendarCheck, BrainCircuit, Sparkles, UserPlus, Compass, Library
 } from "lucide-react";
 import RoleRouteGuard from "@/components/RoleRouteGuard";
 import OfflineBanner from "@/components/OfflineBanner";
 import ThemeToggle from "@/components/ThemeToggle";
+import DashboardAIAssistant from "@/components/DashboardAIAssistant";
+import DashboardTourGuide, { tourStorageKey } from "@/components/DashboardTourGuide";
 import { normalizeRole } from "@/lib/permissions";
 
 interface NavItem {
@@ -47,6 +49,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
+  const [isTourOpen, setIsTourOpen] = useState(false);
   const [subStatus, setSubStatus] = useState<{
     status: string;
     is_active: boolean;
@@ -77,6 +80,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       setMounted(true);
       setUserRole(role);
       setUserName(name);
+      try {
+        if (window.localStorage.getItem(tourStorageKey(role)) !== "1") {
+          setIsTourOpen(true);
+        }
+      } catch {
+        // Ignore storage errors
+      }
     });
 
     if (role === "admin") {
@@ -258,6 +268,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         title: language === "EN" ? "Institution & Staff" : "প্রতিষ্ঠান ও শিক্ষক",
         items: [
           { name: language === "EN" ? "Website & CMS" : "প্রতিষ্ঠানের ওয়েবসাইট", href: "/dashboard/website", icon: Globe },
+          { name: language === "EN" ? "Smart Library" : "স্মার্ট লাইব্রেরি", href: "/dashboard/library", icon: Library },
           { name: language === "EN" ? "Admissions" : "ভর্তি কার্যক্রম", href: "/dashboard/admissions", icon: UserPlus },
           { name: language === "EN" ? "Educators" : "শিক্ষকবৃন্দ", href: "/dashboard/teachers", icon: GraduationCap },
           { name: language === "EN" ? "Curriculum" : "পাঠ্যক্রম ও রুটিন", href: "/dashboard/academic", icon: BookOpen },
@@ -293,11 +304,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         "/dashboard/academic",
         "/dashboard/guardians",
         "/dashboard/voice-diary",
+        "/dashboard/library",
         "/dashboard/profile",
       ],
       student: [
         "/dashboard",
         "/dashboard/learning",
+        "/dashboard/library",
         "/dashboard/attendance",
         "/dashboard/live-exams",
         "/dashboard/doubt-solver",
@@ -309,6 +322,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       ],
       guardian: [
         "/dashboard",
+        "/dashboard/library",
         "/dashboard/results",
         "/dashboard/attendance",
         "/dashboard/finance",
@@ -387,9 +401,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             onClick={() => setIsMobileOpen(false)}
             className="flex items-center gap-3 overflow-hidden hover:opacity-80 transition-opacity"
           >
-            <div className="p-2 bg-blue-50 dark:bg-white/5 rounded-xl border border-blue-100 dark:border-white/10 shadow-sm">
-              <School className="text-blue-600 dark:text-purple-400 w-5 h-5 flex-shrink-0" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icons/educationos-logo.png"
+              alt="EducationOS"
+              width={36}
+              height={36}
+              className="w-9 h-9 rounded-xl object-cover shadow-sm shrink-0"
+            />
             {(!isCollapsed || isMobileOpen) && (
               <h1 className="text-xl font-bold tracking-tight text-gray-900 dark:text-white whitespace-nowrap">
                 {currentWorkspace?.type === "academy" ? "AcademyOS" : "EducationOS"}
@@ -508,14 +527,15 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        <header className="h-16 flex items-center justify-between px-4 sm:px-6 bg-white/80 dark:bg-[#0f0f11]/80 backdrop-blur-md border-b border-gray-200 dark:border-white/[0.05] shrink-0 print:hidden">
+        <header className="h-16 flex items-center justify-between gap-2 px-3 sm:px-6 bg-white/80 dark:bg-[#0f0f11]/80 backdrop-blur-md border-b border-gray-200 dark:border-white/[0.05] shrink-0 z-20 print:hidden">
           
           {/* Left: Mobile drawer button, Desktop collapse toggle, Greeting & Workspace Switcher */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1 overflow-hidden">
             {/* Mobile Menu Toggle Button */}
             <button
+              type="button"
               onClick={() => setIsMobileOpen(true)}
-              className="md:hidden p-2.5 rounded-xl text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+              className="md:hidden p-2 rounded-xl text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors min-w-[40px] min-h-[40px] shrink-0 flex items-center justify-center"
               aria-label="Open mobile navigation drawer"
             >
               <Menu size={20} />
@@ -523,53 +543,61 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
             {/* Desktop Collapse Toggle Button */}
             <button
+              type="button"
               onClick={() => setIsCollapsed(!isCollapsed)}
-              className="hidden md:flex p-2.5 rounded-xl text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors min-w-[40px] min-h-[40px] items-center justify-center"
+              className="hidden md:flex p-2.5 rounded-xl text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors min-w-[40px] min-h-[40px] shrink-0 items-center justify-center"
               title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             >
               {isCollapsed ? <Menu size={20} /> : <ChevronLeft size={20} />}
             </button>
 
-            <div className="hidden lg:block text-xs font-medium text-gray-500 dark:text-gray-400 mr-2">
+            <div className="hidden lg:block text-xs font-medium text-gray-500 dark:text-gray-400 mr-2 truncate">
               Welcome back, <strong className="text-gray-900 dark:text-white">{userName}</strong> <span className="capitalize font-mono text-[10px]">({userRole})</span>
             </div>
 
             {/* 🚀 Workspace Switcher Button */}
-            <WorkspaceSwitcher />
+            <div className="min-w-0 truncate">
+              <WorkspaceSwitcher />
+            </div>
 
-            {/* 30-Day Free Trial / License Countdown Badge for Admin */}
-            {subStatus && userRole === "admin" && (
-              <Link
-                href="/dashboard/settings?tab=billing"
-                className={`hidden xl:flex items-center gap-2 px-2 py-1 rounded-xl text-xs font-semibold border transition-all ${
-                  subStatus.days_remaining <= 5 || subStatus.subscription_status === "EXPIRED"
-                    ? "bg-red-50 dark:bg-red-500/10 border-red-300 dark:border-red-500/30 text-red-700 dark:text-red-400 animate-pulse"
-                    : "bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/20 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20"
-                }`}
-                title="Institutional SaaS Subscription Status"
-              >
-                <Sparkles size={13} className={subStatus.days_remaining <= 5 ? "text-red-500" : "text-amber-500"} />
-                <span>
-                  {subStatus.is_trial || subStatus.plan_key === "free_trial"
-                    ? `${language === "EN" ? "30-Day Free Trial" : "৩০ দিনের ফ্রি ট্রায়াল"} • ${subStatus.days_remaining} ${language === "EN" ? "days left" : "দিন বাকি"}`
-                    : `${subStatus.plan_name} • ${subStatus.days_remaining}d`}
-                </span>
-                <span className="text-[10px] uppercase font-xs bg-amber-200 dark:bg-amber-400/20 px-1.5 py-0.5 rounded text-amber-900 dark:text-amber-200">
-                  {subStatus.subscription_status === "EXPIRED" ? (language === "EN" ? "Expired" : "মেয়াদোত্তীর্ণ") : (language === "EN" ? "Upgrade" : "আপগ্রেড")}
-                </span>
-              </Link>
-            )}
+            {/* Subscription Expiry Warning — shown ONLY within last 7 days or when expired (full counter lives in Settings -> Billing) */}
+            {subStatus &&
+              userRole === "admin" &&
+              (subStatus.days_remaining <= 7 || subStatus.subscription_status === "EXPIRED") && (
+                <Link
+                  href="/dashboard/settings?tab=billing"
+                  className={`hidden xl:flex items-center gap-2 px-2.5 py-1 rounded-xl text-xs font-semibold border transition-all shrink-0 ${
+                    subStatus.subscription_status === "EXPIRED" || subStatus.days_remaining <= 0
+                      ? "bg-red-50 dark:bg-red-500/10 border-red-300 dark:border-red-500/30 text-red-700 dark:text-red-400"
+                      : "bg-amber-50 dark:bg-amber-500/10 border-amber-300 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20"
+                  }`}
+                  title="Subscription renewal reminder"
+                >
+                  <Sparkles size={13} className={subStatus.days_remaining <= 0 ? "text-red-500" : "text-amber-500"} />
+                  <span>
+                    {subStatus.subscription_status === "EXPIRED" || subStatus.days_remaining <= 0
+                      ? language === "EN"
+                        ? "Subscription Expired"
+                        : "সাবস্ক্রিপশন মেয়াদোত্তীর্ণ"
+                      : language === "EN"
+                      ? `${subStatus.days_remaining} days left`
+                      : `${subStatus.days_remaining} দিন বাকি`}
+                  </span>
+                </Link>
+              )}
           </div>
 
           {/* Right: Voice-to-Diary Trigger, Theme Switcher, Language Toggle, User Profile */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             
             {/* 🎙️ Voice-to-Diary Action Button (Strictly Teacher-Only) */}
             {userRole === "teacher" && (
               <button
+                type="button"
                 onClick={() => setIsVoiceModalOpen(true)}
-                className="px-3 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-500/10 border border-purple-200 dark:border-purple-500/20 text-purple-700 dark:text-purple-300 text-xs font-semibold flex items-center gap-1.5 hover:bg-purple-100 dark:hover:bg-purple-500/20 transition-all shadow-sm"
+                aria-label="Open Teacher Voice-to-Diary Copilot"
+                className="px-2 sm:px-3 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-500/10 border border-purple-200 dark:border-purple-500/20 text-purple-700 dark:text-purple-300 text-xs font-semibold flex items-center gap-1.5 hover:bg-purple-100 dark:hover:bg-purple-500/20 transition-all shadow-sm shrink-0"
                 title="Open Teacher Voice-to-Diary Copilot"
               >
                 <Mic size={14} className="text-purple-600 dark:text-purple-400" />
@@ -581,21 +609,27 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             <ThemeToggle />
 
             {/* Language Toggle */}
-            <button onClick={toggleLanguage} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-semibold hover:bg-gray-50 dark:hover:bg-white/5 transition-colors bg-white dark:bg-black/40 text-gray-700 dark:text-gray-400 shadow-sm">
-              <Globe size={14} className="text-blue-500 dark:text-purple-400" />
-              <span>{language === "EN" ? "বাংলা" : "English"}</span>
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              aria-label={`Switch language to ${language === "EN" ? "Bangla" : "English"}`}
+              className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-semibold hover:bg-gray-50 dark:hover:bg-white/5 transition-colors bg-white dark:bg-black/40 text-gray-700 dark:text-gray-400 shadow-sm shrink-0"
+            >
+              <Globe size={14} className="text-blue-500 dark:text-purple-400 shrink-0" />
+              <span className="whitespace-nowrap">{language === "EN" ? "বাংলা" : "EN"}</span>
             </button>
 
-            {/* User Profile Badge (Clickable Link to /dashboard/profile) */}
+            {/* User Profile Badge (Visible on mobile as avatar and on md+ with name & role) */}
             <Link
               href="/dashboard/profile"
-              className="hidden md:flex items-center gap-2 pl-2 border-l border-gray-200 dark:border-white/10 text-xs hover:opacity-80 transition-opacity"
+              aria-label={`View profile for ${userName}`}
+              className="flex items-center gap-2 pl-1.5 sm:pl-2 border-l border-gray-200 dark:border-white/10 text-xs hover:opacity-80 transition-opacity shrink-0"
               title="View Profile & Account Settings"
             >
-              <div className="w-7 h-7 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-[10px] shadow-sm">
+              <div className="w-8 h-8 md:w-7 md:h-7 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-[10px] shadow-sm shrink-0">
                 {userName.substring(0, 2).toUpperCase()}
               </div>
-              <div className="leading-tight text-left">
+              <div className="hidden md:block leading-tight text-left">
                 <div className="font-bold text-[11px] text-gray-900 dark:text-white truncate max-w-[100px]">{userName}</div>
                 <div className="text-[9px] text-gray-400 uppercase font-mono">{userRole}</div>
               </div>
@@ -616,6 +650,18 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         isOpen={isVoiceModalOpen} 
         onClose={() => setIsVoiceModalOpen(false)} 
       />
+
+      {/* Secure Role-Aware EducationOS AI Assistant */}
+      {mounted && <DashboardAIAssistant userRole={userRole} />}
+
+      {/* Interactive Role-Specific Guided Onboarding Tour */}
+      {mounted && (
+        <DashboardTourGuide
+          userRole={userRole}
+          open={isTourOpen}
+          onClose={() => setIsTourOpen(false)}
+        />
+      )}
     </div>
   );
 }

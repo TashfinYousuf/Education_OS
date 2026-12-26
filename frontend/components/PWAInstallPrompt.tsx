@@ -2,8 +2,29 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Download, Bell, X, Smartphone, CheckCircle2 } from "lucide-react";
+import { Download, Bell, X, Smartphone } from "lucide-react";
 import { subscribeToPushNotifications, registerServiceWorker } from "@/lib/pushNotification";
+
+export const PWA_PROMPT_SESSION_KEY = "educationos_pwa_prompt_dismissed_v1";
+export const PWA_NOTIF_SESSION_KEY = "educationos_notif_prompt_seen_v1";
+
+function isDismissedThisSession(): boolean {
+  try {
+    return typeof window !== "undefined" && window.sessionStorage.getItem(PWA_PROMPT_SESSION_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markDismissedThisSession(): void {
+  try {
+    if (typeof window !== "undefined") {
+      window.sessionStorage.setItem(PWA_PROMPT_SESSION_KEY, "1");
+    }
+  } catch {
+    // Ignore storage quota/privacy-mode errors
+  }
+}
 
 export default function PWAInstallPrompt() {
   const pathname = usePathname();
@@ -14,6 +35,7 @@ export default function PWAInstallPrompt() {
   const [pushEnabled, setPushEnabled] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
   const [isPlatformHost, setIsPlatformHost] = useState(false);
+  const [dismissedForSession, setDismissedForSession] = useState(true);
 
   useEffect(() => {
     const host = window.location.hostname.toLowerCase();
@@ -64,6 +86,8 @@ export default function PWAInstallPrompt() {
     }
 
     setIsPlatformHost(true);
+    const alreadyDismissed = isDismissedThisSession();
+    setDismissedForSession(alreadyDismissed);
     // Register EducationOS PWA only on platform-owned hosts.
     registerServiceWorker();
 
@@ -77,21 +101,37 @@ export default function PWAInstallPrompt() {
     const userAgent = window.navigator.userAgent.toLowerCase();
     const isIosDevice = /iphone|ipad|ipod/.test(userAgent);
     setIsIOS(isIosDevice);
+    if (isIosDevice && !isInStandaloneMode && !alreadyDismissed) {
+      setShowInstallBanner(true);
+    }
 
     // 4. Listen for Chrome/Edge/Android beforeinstallprompt
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e);
-      if (!isInStandaloneMode) {
+      if (!isInStandaloneMode && !isDismissedThisSession()) {
         setShowInstallBanner(true);
       }
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
 
-    // Check if notifications already granted
+    // Check if notifications already granted; if default, surface subtle prompt at most once per session
     if (typeof window !== "undefined" && "Notification" in window) {
       setPushEnabled(Notification.permission === "granted");
+      try {
+        if (
+          Notification.permission === "default" &&
+          !isInStandaloneMode &&
+          window.sessionStorage.getItem(PWA_NOTIF_SESSION_KEY) !== "1" &&
+          !alreadyDismissed
+        ) {
+          window.sessionStorage.setItem(PWA_NOTIF_SESSION_KEY, "1");
+          setShowInstallBanner(true);
+        }
+      } catch {
+        // Ignore sessionStorage restrictions
+      }
     }
 
     return () => {
@@ -99,15 +139,27 @@ export default function PWAInstallPrompt() {
     };
   }, []);
 
+  const handleDismiss = () => {
+    markDismissedThisSession();
+    setDismissedForSession(true);
+    setShowInstallBanner(false);
+    setShowIOSGuide(false);
+  };
+
   const handleInstallClick = async () => {
     if (deferredPrompt) {
       deferredPrompt.prompt();
       const choiceResult = await deferredPrompt.userChoice;
+      markDismissedThisSession();
+      setDismissedForSession(true);
       if (choiceResult.outcome === "accepted") {
         setShowInstallBanner(false);
       }
       setDeferredPrompt(null);
     } else if (isIOS) {
+      markDismissedThisSession();
+      setDismissedForSession(true);
+      setShowInstallBanner(false);
       setShowIOSGuide(true);
     }
   };
@@ -128,9 +180,13 @@ export default function PWAInstallPrompt() {
 
   return (
     <>
-      {/* Top/Floating Install & Reminder Bar */}
-      {(!isStandalone && (showInstallBanner || isIOS)) && (
-        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-99999 bg-[#0c0c0e] border border-blue-500/30 text-white p-4 rounded-3xl shadow-2xl space-y-3 animate-in slide-in-from-bottom-5">
+      {/* Floating Install & Reminder Bar — shown at most once per browser session */}
+      {(!isStandalone && !dismissedForSession && showInstallBanner) && (
+        <div
+          role="region"
+          aria-label="Install EducationOS App"
+          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-40 bg-[#0c0c0e] border border-blue-500/30 text-white p-4 rounded-3xl shadow-2xl space-y-3 animate-in slide-in-from-bottom-5"
+        >
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-2.5">
               <div className="p-2 bg-blue-600 rounded-xl text-white">
@@ -142,8 +198,10 @@ export default function PWAInstallPrompt() {
               </div>
             </div>
             <button
-              onClick={() => setShowInstallBanner(false)}
-              className="text-gray-500 hover:text-white p-1"
+              type="button"
+              onClick={handleDismiss}
+              aria-label="Dismiss install prompt for this session"
+              className="text-gray-400 hover:text-white p-1 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <X size={15} />
             </button>
@@ -151,6 +209,7 @@ export default function PWAInstallPrompt() {
 
           <div className="flex items-center gap-2 pt-1">
             <button
+              type="button"
               onClick={handleInstallClick}
               className="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95"
             >
@@ -160,7 +219,9 @@ export default function PWAInstallPrompt() {
 
             {!pushEnabled && (
               <button
+                type="button"
                 onClick={handleEnableNotifications}
+                aria-label="Enable push notifications"
                 className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold flex items-center gap-1 transition-all"
                 title="Enable Push Reminders"
               >
@@ -173,11 +234,11 @@ export default function PWAInstallPrompt() {
 
       {/* iOS Safari 'Add to Home Screen' Step Guide */}
       {showIOSGuide && (
-        <div className="fixed inset-0 z-999999 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
           <div className="bg-[#0f0f11] border border-white/10 text-white rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
             <div className="flex justify-between items-center">
               <h4 className="font-bold text-sm">Install on iPhone / iPad</h4>
-              <button onClick={() => setShowIOSGuide(false)} className="text-gray-400 hover:text-white">
+              <button type="button" onClick={handleDismiss} aria-label="Close guide" className="text-gray-400 hover:text-white">
                 <X size={18} />
               </button>
             </div>
@@ -189,7 +250,8 @@ export default function PWAInstallPrompt() {
               <div>2. Scroll down and tap <strong>Add to Home Screen</strong>.</div>
             </div>
             <button
-              onClick={() => setShowIOSGuide(false)}
+              type="button"
+              onClick={handleDismiss}
               className="w-full py-2.5 bg-blue-600 text-white text-xs font-bold rounded-xl"
             >
               Understood

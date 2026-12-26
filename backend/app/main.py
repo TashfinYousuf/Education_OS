@@ -82,6 +82,7 @@ from app.api.endpoints.notifications import router as notifications_router
 
 
 from app.api.endpoints import workspaces
+from app.api.endpoints import library as library_endpoints
 
 
 @asynccontextmanager
@@ -255,6 +256,7 @@ app.include_router(website_endpoints.public_router, prefix=f"{settings.API_V1_ST
 app.include_router(website_endpoints.admin_router, prefix=f"{settings.API_V1_STR}/website/admin", tags=["Institutional Website CMS & Lead CRM"])
 app.include_router(platform_owner_endpoints.router, prefix=f"{settings.API_V1_STR}/platform", tags=["Platform Owner Control Center"])
 app.include_router(workspaces.router, prefix=f"{settings.API_V1_STR}/workspaces", tags=["Workspaces & School vs Academy Switcher"])
+app.include_router(library_endpoints.router, prefix=f"{settings.API_V1_STR}/library", tags=["Smart School Library & Tokens"])
 
 
 @app.get("/")

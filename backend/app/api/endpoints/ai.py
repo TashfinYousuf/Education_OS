@@ -912,3 +912,92 @@ def update_curriculum_document(
                 f"CurriculumDocument {document_id}", {"before": before, "after": after})
     db.commit()
     return {"message": "Document updated", "changed": list(after)}
+
+
+# ==============================================================================
+# SECURE ROLE-AWARE EDUCATIONOS AI ASSISTANT (Read-only, RBAC & Tenant-Scoped)
+# ==============================================================================
+
+class RoleAssistantChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=2000)
+    language: str = Field(default="EN", max_length=8)
+    attachment_excerpt: Optional[str] = Field(default=None, max_length=1500)
+
+
+class RoleAssistantEscalateRequest(BaseModel):
+    subject: str = Field(..., min_length=3, max_length=160)
+    message: str = Field(..., min_length=5, max_length=2000)
+
+
+@router.post("/assistant/chat", status_code=status.HTTP_200_OK)
+def role_assistant_chat(
+    payload: RoleAssistantChatRequest,
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    claims: dict = Depends(get_current_user_claims),
+):
+    """
+    Role-aware, tenant-scoped, read-only EducationOS AI assistant.
+    Identity, role, and tenant_id are derived strictly from verified JWT claims.
+    """
+    from app.services.role_assistant import run_role_assistant_turn
+
+    return run_role_assistant_turn(
+        db,
+        claims=claims,
+        tenant_id=str(tenant_id),
+        message=payload.message,
+        language=payload.language,
+        attachment_excerpt=payload.attachment_excerpt,
+    )
+
+
+@router.post("/assistant/upload", status_code=status.HTTP_200_OK)
+async def role_assistant_upload(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    claims: dict = Depends(get_current_user_claims),
+):
+    """
+    Validates an assistant attachment (max 5 MB, allowlisted extension + magic bytes + injection scan).
+    """
+    from app.services.role_assistant import MAX_ASSISTANT_UPLOAD_BYTES, validate_assistant_upload
+
+    data = await file.read(MAX_ASSISTANT_UPLOAD_BYTES + 1)
+    ok, error_msg, excerpt = validate_assistant_upload(
+        filename=file.filename or "",
+        content_type=file.content_type or "",
+        data=data,
+    )
+    if not ok:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error_msg)
+
+    return {
+        "status": "validated",
+        "filename": (file.filename or "attachment")[:120],
+        "size_bytes": len(data),
+        "excerpt": excerpt,
+    }
+
+
+@router.post("/assistant/escalate", status_code=status.HTTP_201_CREATED)
+def role_assistant_escalate(
+    payload: RoleAssistantEscalateRequest,
+    db: Session = Depends(get_db),
+    tenant_id: str = Depends(get_current_tenant_id),
+    claims: dict = Depends(get_current_user_claims),
+):
+    """
+    Creates a real human-support escalation ticket and returns the ticket reference
+    along with verified EducationOS platform support contacts.
+    """
+    from app.services.role_assistant import create_assistant_escalation_ticket
+
+    return create_assistant_escalation_ticket(
+        db,
+        claims=claims,
+        tenant_id=str(tenant_id),
+        subject=payload.subject,
+        message=payload.message,
+    )
