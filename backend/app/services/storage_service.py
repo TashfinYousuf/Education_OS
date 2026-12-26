@@ -109,12 +109,38 @@ class StorageService:
         return ext or "bin", mime_type
 
     @classmethod
+    def _resolve_bucket_name(cls) -> str:
+        return (
+            os.getenv("S3_BUCKET")
+            or os.getenv("STORAGE_BUCKET_NAME")
+            or getattr(settings, "STORAGE_BUCKET_NAME", None)
+            or "educationos-private"
+        )
+
+    @classmethod
     def _get_s3_client(cls):
-        """Initializes boto3 client if credentials exist in settings or environment."""
-        endpoint_url = getattr(settings, "STORAGE_ENDPOINT_URL", os.getenv("STORAGE_ENDPOINT_URL"))
-        access_key = getattr(settings, "STORAGE_ACCESS_KEY_ID", os.getenv("STORAGE_ACCESS_KEY_ID"))
-        secret_key = getattr(settings, "STORAGE_SECRET_ACCESS_KEY", os.getenv("STORAGE_SECRET_ACCESS_KEY"))
-        region = getattr(settings, "STORAGE_REGION_NAME", os.getenv("STORAGE_REGION_NAME", "auto"))
+        """Initializes boto3 client if credentials exist in settings or environment (supports STORAGE_* and S3_* aliases)."""
+        endpoint_url = (
+            getattr(settings, "STORAGE_ENDPOINT_URL", None)
+            or os.getenv("STORAGE_ENDPOINT_URL")
+            or os.getenv("S3_ENDPOINT_URL")
+        )
+        access_key = (
+            getattr(settings, "STORAGE_ACCESS_KEY_ID", None)
+            or os.getenv("STORAGE_ACCESS_KEY_ID")
+            or os.getenv("S3_ACCESS_KEY_ID")
+        )
+        secret_key = (
+            getattr(settings, "STORAGE_SECRET_ACCESS_KEY", None)
+            or os.getenv("STORAGE_SECRET_ACCESS_KEY")
+            or os.getenv("S3_SECRET_ACCESS_KEY")
+        )
+        region = (
+            getattr(settings, "STORAGE_REGION_NAME", None)
+            or os.getenv("STORAGE_REGION_NAME")
+            or os.getenv("S3_REGION")
+            or "auto"
+        )
 
         if endpoint_url and access_key and secret_key:
             try:
@@ -159,7 +185,7 @@ class StorageService:
         storage_key = f"tenant/{tid}/{clean_cat}/{asset_id}/{clean_filename}"
 
         s3_client = cls._get_s3_client()
-        bucket_name = getattr(settings, "STORAGE_BUCKET_NAME", os.getenv("STORAGE_BUCKET_NAME", "educationos-private"))
+        bucket_name = cls._resolve_bucket_name()
         provider = "r2" if s3_client else "local"
 
         if s3_client:
@@ -247,7 +273,7 @@ class StorageService:
             raise FileNotFoundError(f"Asset {asset_id} not found for this tenant.")
 
         s3_client = cls._get_s3_client()
-        bucket_name = getattr(settings, "STORAGE_BUCKET_NAME", os.getenv("STORAGE_BUCKET_NAME", "educationos-private"))
+        bucket_name = cls._resolve_bucket_name()
 
         if asset.storage_provider in ("r2", "s3") and s3_client:
             try:
@@ -281,7 +307,7 @@ class StorageService:
             raise FileNotFoundError(f"Asset {asset_id} not found for this tenant.")
 
         s3_client = cls._get_s3_client()
-        bucket_name = getattr(settings, "STORAGE_BUCKET_NAME", os.getenv("STORAGE_BUCKET_NAME", "educationos-private"))
+        bucket_name = cls._resolve_bucket_name()
 
         if asset.storage_provider in ("r2", "s3") and s3_client:
             try:
@@ -308,7 +334,7 @@ class StorageService:
             return False
 
         s3_client = cls._get_s3_client()
-        bucket_name = getattr(settings, "STORAGE_BUCKET_NAME", os.getenv("STORAGE_BUCKET_NAME", "educationos-private"))
+        bucket_name = cls._resolve_bucket_name()
 
         if asset.storage_provider in ("r2", "s3") and s3_client:
             try:
@@ -339,7 +365,7 @@ class StorageService:
         backend_mode = getattr(settings, "STORAGE_BACKEND", os.getenv("STORAGE_BACKEND", "local"))
         return {
             "backend": backend_mode,
-            "bucket": getattr(settings, "STORAGE_BUCKET_NAME", os.getenv("STORAGE_BUCKET_NAME", "educationos-assets")),
+            "bucket": cls._resolve_bucket_name(),
             "r2_credentials_configured": configured,
             "status": "ready" if (backend_mode == "local" or configured) else "misconfigured",
         }

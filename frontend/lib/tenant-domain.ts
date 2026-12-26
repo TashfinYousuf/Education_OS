@@ -117,6 +117,8 @@ export const PUBLIC_SCHOOL_PATHS = new Set<string>([
   "/gallery",
   "/teachers",
   "/contact",
+  "/privacy",
+  "/terms",
   "/opengraph-image",
 ]);
 

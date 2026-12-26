@@ -153,6 +153,7 @@ export default function StudentsDirectoryPage() {
     // Step 7: Documents Checklist
     doc_birth_cert: true,
     doc_photo: true,
+    photo_url: "",
     doc_transcript: false,
     doc_transfer_cert: false,
 
@@ -1116,6 +1117,43 @@ export default function StudentsDirectoryPage() {
                       />
                       <span>Passport Size Photographs (2 Copies)</span>
                     </label>
+                    <div className="pt-2 border-t border-gray-200 dark:border-white/10 flex flex-wrap items-center gap-4">
+                      {admissionForm.photo_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={admissionForm.photo_url}
+                          alt="Student passport preview"
+                          className="w-16 h-20 rounded-lg object-cover border border-gray-300 bg-white shrink-0"
+                        />
+                      ) : (
+                        <div className="w-16 h-20 rounded-lg border border-dashed border-gray-300 dark:border-white/20 flex items-center justify-center text-[10px] text-gray-400 text-center px-1 shrink-0">
+                          Passport Photo
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-[200px] space-y-1">
+                        <label className="block text-xs font-semibold text-gray-800 dark:text-gray-200">
+                          Upload Student Passport Photo (for Receipt &amp; Digital ID Card)
+                        </label>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (!f || f.size > 2 * 1024 * 1024) return;
+                            const reader = new FileReader();
+                            reader.onload = () =>
+                              setAdmissionForm((prev) => ({
+                                ...prev,
+                                doc_photo: true,
+                                photo_url: typeof reader.result === "string" ? reader.result : "",
+                              }));
+                            reader.readAsDataURL(f);
+                          }}
+                          className="block w-full text-xs text-gray-600 dark:text-gray-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:text-xs file:font-semibold"
+                        />
+                        <p className="text-[10px] text-gray-400">JPG/PNG/WEBP, max 2 MB.</p>
+                      </div>
+                    </div>
                     <label className="flex items-center gap-3 text-xs cursor-pointer">
                       <input
                         type="checkbox"

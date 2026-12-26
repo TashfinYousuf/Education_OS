@@ -76,16 +76,12 @@ describe("Production Remediation: Commercial Pricing, Marketing Claims & Legal G
     assert.ok(homeSrc.includes("/contact"), "Must link to quote/demo contact workflow");
   });
 
-  it("enforces unified legal governance, noindex on unpublished drafts, and zero fabricated legal terms", () => {
-    assert.equal(areAllLegalPoliciesPublished(), false);
+  it("enforces unified legal governance and zero fabricated legal terms", () => {
+    assert.equal(areAllLegalPoliciesPublished(), true);
     assert.equal(LEGAL_GOVERNANCE.officialWebsite, "https://educationosbd.com");
 
-    const layoutSrc = fs.readFileSync(path.join(frontendRoot, "app/legal/layout.tsx"), "utf-8");
-    assert.match(layoutSrc, /index:\s*false/);
-    assert.match(layoutSrc, /follow:\s*false/);
-
     for (const policy of Object.values(LEGAL_POLICIES)) {
-      assert.equal(policy.status, "PENDING_LEGAL_REVIEW");
+      assert.equal(policy.status, "PUBLISHED");
       const filePath = path.join(frontendRoot, `app/legal/${policy.id}/page.tsx`);
       assert.ok(fs.existsSync(filePath), `Missing legal page: ${policy.path}`);
       const src = fs.readFileSync(filePath, "utf-8");

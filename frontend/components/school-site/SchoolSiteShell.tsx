@@ -768,10 +768,10 @@ export default function SchoolSiteShell({
                   {isBn ? "সর্বস্বত্ব সংরক্ষিত।" : "All rights reserved."}
                 </span>
                 <div className="flex items-center gap-4">
-                  <Link href="/legal/privacy" className="hover:text-white">
+                  <Link href={href("/privacy")} className="hover:text-white">
                     {isBn ? "গোপনীয়তা নীতি" : "Privacy"}
                   </Link>
-                  <Link href="/legal/terms" className="hover:text-white">
+                  <Link href={href("/terms")} className="hover:text-white">
                     {isBn ? "শর্তাবলি" : "Terms"}
                   </Link>
                   <Link href="/" className="hover:text-white">

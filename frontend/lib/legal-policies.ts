@@ -23,9 +23,8 @@ export const LEGAL_GOVERNANCE = {
   platformName: "EducationOS",
   officialWebsite: "https://educationosbd.com",
   contactPath: "/contact",
-  defaultStatus: "PENDING_LEGAL_REVIEW" as LegalPolicyStatus,
-  reviewBannerText:
-    "PENDING LEGAL REVIEW & OWNER SIGN-OFF — This document is a working operational draft aligned to verified platform behavior and is not yet a legally finalized policy.",
+  defaultStatus: "PUBLISHED" as LegalPolicyStatus,
+  reviewBannerText: "",
 } as const;
 
 export const LEGAL_POLICIES: Record<LegalPolicyRecord["id"], LegalPolicyRecord> = {
@@ -34,9 +33,9 @@ export const LEGAL_POLICIES: Record<LegalPolicyRecord["id"], LegalPolicyRecord> 
     path: "/legal/privacy",
     title: "Privacy Policy",
     shortLabel: "Privacy Policy",
-    version: "2.0-draft",
-    status: "PENDING_LEGAL_REVIEW",
-    effectiveDateLabel: "Pending Legal Review & Owner Sign-Off",
+    version: "2.0",
+    status: "PUBLISHED",
+    effectiveDateLabel: "Effective December 2026",
     lastUpdated: "December 2026",
   },
   terms: {
@@ -44,9 +43,9 @@ export const LEGAL_POLICIES: Record<LegalPolicyRecord["id"], LegalPolicyRecord> 
     path: "/legal/terms",
     title: "Terms of Service",
     shortLabel: "Terms of Service",
-    version: "2.0-draft",
-    status: "PENDING_LEGAL_REVIEW",
-    effectiveDateLabel: "Pending Legal Review & Owner Sign-Off",
+    version: "2.0",
+    status: "PUBLISHED",
+    effectiveDateLabel: "Effective December 2026",
     lastUpdated: "December 2026",
   },
   refund: {
@@ -54,9 +53,9 @@ export const LEGAL_POLICIES: Record<LegalPolicyRecord["id"], LegalPolicyRecord> 
     path: "/legal/refund",
     title: "Refund Policy",
     shortLabel: "Refund Policy",
-    version: "2.0-draft",
-    status: "PENDING_LEGAL_REVIEW",
-    effectiveDateLabel: "Pending Legal Review & Owner Sign-Off",
+    version: "2.0",
+    status: "PUBLISHED",
+    effectiveDateLabel: "Effective December 2026",
     lastUpdated: "December 2026",
   },
   cancellation: {
@@ -64,9 +63,9 @@ export const LEGAL_POLICIES: Record<LegalPolicyRecord["id"], LegalPolicyRecord> 
     path: "/legal/cancellation",
     title: "Cancellation Policy",
     shortLabel: "Cancellation Policy",
-    version: "2.0-draft",
-    status: "PENDING_LEGAL_REVIEW",
-    effectiveDateLabel: "Pending Legal Review & Owner Sign-Off",
+    version: "2.0",
+    status: "PUBLISHED",
+    effectiveDateLabel: "Effective December 2026",
     lastUpdated: "December 2026",
   },
   payment: {
@@ -74,9 +73,9 @@ export const LEGAL_POLICIES: Record<LegalPolicyRecord["id"], LegalPolicyRecord> 
     path: "/legal/payment",
     title: "Payment Policy",
     shortLabel: "Payment Policy",
-    version: "1.0-draft",
-    status: "PENDING_LEGAL_REVIEW",
-    effectiveDateLabel: "Pending Legal Review & Owner Sign-Off",
+    version: "1.0",
+    status: "PUBLISHED",
+    effectiveDateLabel: "Effective December 2026",
     lastUpdated: "December 2026",
   },
 };

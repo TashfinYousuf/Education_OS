@@ -1291,35 +1291,52 @@ export default function AdmissionsCenterPage() {
               Candidate: {selectedApp.first_name} {selectedApp.last_name} ({selectedApp.application_number})
             </p>
 
-            <div className="space-y-3">
+            <div className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
                   Fee Category
                 </label>
-                <select
-                  value={verifyCategory}
-                  onChange={(e: any) => setVerifyCategory(e.target.value)}
-                  className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm font-medium"
-                >
-                  <option value="APPLICATION_FEE">Application Fee (৳{Number(selectedApp.application_fee)})</option>
-                  <option value="FINAL_ADMISSION_FEE">Final Admission Fee (৳{Number(selectedApp.final_admission_fee)})</option>
-                </select>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { key: "APPLICATION_FEE", label: `Application Fee (৳${Number(selectedApp.application_fee)})` },
+                    { key: "FINAL_ADMISSION_FEE", label: `Final Admission (৳${Number(selectedApp.final_admission_fee)})` },
+                  ].map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setVerifyCategory(opt.key as any)}
+                      className={`px-3 py-2.5 rounded-xl border text-xs font-semibold text-left transition-all ${
+                        verifyCategory === opt.key
+                          ? "border-indigo-600 bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 shadow-xs"
+                          : "border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 text-gray-700 dark:text-gray-300 hover:border-gray-300"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
                   Payment Method
                 </label>
-                <select
-                  value={verifyMethod}
-                  onChange={(e) => setVerifyMethod(e.target.value)}
-                  className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm"
-                >
-                  <option value="Cash Counter">Cash Counter</option>
-                  <option value="bKash">bKash</option>
-                  <option value="Nagad">Nagad</option>
-                  <option value="Bank Transfer">Bank Transfer</option>
-                </select>
+                <div className="grid grid-cols-2 gap-2">
+                  {["Cash Counter", "bKash", "Nagad", "Bank Transfer"].map((method) => (
+                    <button
+                      key={method}
+                      type="button"
+                      onClick={() => setVerifyMethod(method)}
+                      className={`px-3 py-2 rounded-xl border text-xs font-semibold transition-all ${
+                        verifyMethod === method
+                          ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 shadow-xs"
+                          : "border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 text-gray-700 dark:text-gray-300 hover:border-gray-300"
+                      }`}
+                    >
+                      {method}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div>

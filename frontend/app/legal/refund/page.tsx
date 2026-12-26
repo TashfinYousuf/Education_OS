@@ -11,18 +11,16 @@ export default function RefundPolicyPage() {
   const policy = LEGAL_POLICIES.refund;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white font-sans">
+    <div className="eos-public-surface min-h-screen bg-slate-950 text-white font-sans transition-colors">
       <PublicNavbar />
 
       <main className="pt-32 pb-24 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto space-y-10">
         <div className="space-y-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
-            <AlertCircle size={14} className="shrink-0" />
-            <span>Status: {policy.status}</span>
-          </div>
-          <p className="text-xs text-amber-200/90 bg-amber-500/10 border border-amber-500/20 rounded-xl p-3.5 leading-relaxed">
-            {LEGAL_GOVERNANCE.reviewBannerText}
-          </p>
+          {policy.status !== "PUBLISHED" && (
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
+              <span>Status: {policy.status}</span>
+            </div>
+          )}
           <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
             {LEGAL_GOVERNANCE.platformName} — {policy.title}
           </h1>
