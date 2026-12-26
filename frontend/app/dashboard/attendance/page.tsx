@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useLanguage } from "@/components/providers";
+import StyledSelect from "@/components/ui/StyledSelect";
 import { fetchWithTenant } from "@/lib/api-client";
 import { saveToOfflineAttendanceQueue, flushOfflineAttendanceQueue } from "@/lib/offlineQueue";
 import { useAcademicClasses } from "@/lib/useAcademicClasses";
@@ -666,15 +667,12 @@ export default function AttendanceSuitePage() {
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-gray-600 dark:text-gray-400">Class:</span>
-                <select
+                <StyledSelect
+                  ariaLabel="Select class"
                   value={selectedClass}
-                  onChange={(e) => setSelectedClass(e.target.value)}
-                  className="px-3 py-1.5 bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl text-xs font-medium outline-none"
-                >
-                  {classOptions.filter(c => c !== "All").map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
+                  onChange={setSelectedClass}
+                  options={classOptions.filter((c) => c !== "All").map((c) => ({ value: c, label: c }))}
+                />
               </div>
 
               <div className="flex items-center gap-2">
@@ -683,27 +681,28 @@ export default function AttendanceSuitePage() {
                   type="date"
                   value={selectedDate}
                   onChange={(e) => setSelectedDate(e.target.value)}
-                  className="px-3 py-1.5 bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl text-xs font-medium outline-none"
+                  className="px-3 py-1.5 bg-gray-50 dark:bg-[#161922] border border-gray-200 dark:border-white/15 rounded-xl text-xs font-medium outline-none"
                 />
               </div>
 
               <div className="flex items-center gap-2">
                 <Clock size={14} className="text-gray-400" />
-                <select
+                <StyledSelect
+                  ariaLabel="Select attendance period"
                   value={selectedPeriod}
-                  onChange={(e) => setSelectedPeriod(e.target.value)}
-                  className="px-3 py-1.5 bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-white/10 rounded-xl text-xs font-medium outline-none"
-                >
-                  <option value="DAILY">Daily (দৈনিক সাধারণ)</option>
-                  <option value="Period 1">Period 1 (১ম পিরিয়ড)</option>
-                  <option value="Period 2">Period 2 (২য় পিরিয়ড)</option>
-                  <option value="Period 3">Period 3 (৩য় পিরিয়ড)</option>
-                  <option value="Period 4">Period 4 (৪র্থ পিরিয়ড)</option>
-                  <option value="Period 5">Period 5 (৫ম পিরিয়ড)</option>
-                  <option value="Period 6">Period 6 (৬ষ্ঠ পিরিয়ড)</option>
-                  <option value="Period 7">Period 7 (৭ম পিরিয়ড)</option>
-                  <option value="Period 8">Period 8 (৮ম পিরিয়ড)</option>
-                </select>
+                  onChange={setSelectedPeriod}
+                  options={[
+                    { value: "DAILY", label: "Daily (দৈনিক সাধারণ)" },
+                    { value: "Period 1", label: "Period 1 (১ম পিরিয়ড)" },
+                    { value: "Period 2", label: "Period 2 (২য় পিরিয়ড)" },
+                    { value: "Period 3", label: "Period 3 (৩য় পিরিয়ড)" },
+                    { value: "Period 4", label: "Period 4 (৪র্থ পিরিয়ড)" },
+                    { value: "Period 5", label: "Period 5 (৫ম পিরিয়ড)" },
+                    { value: "Period 6", label: "Period 6 (৬ষ্ঠ পিরিয়ড)" },
+                    { value: "Period 7", label: "Period 7 (৭ম পিরিয়ড)" },
+                    { value: "Period 8", label: "Period 8 (৮ম পিরিয়ড)" },
+                  ]}
+                />
               </div>
             </div>
 

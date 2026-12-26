@@ -300,7 +300,7 @@ export function evaluateDomainRoutingDecision(
 }
 
 const DOMAIN_CACHE_TTL_MS = 60_000;
-const DOMAIN_STALE_FALLBACK_MS = 5 * 60_000;
+const DOMAIN_STALE_FALLBACK_MS = 30 * 60_000;
 const DOMAIN_CACHE_MAX_ENTRIES = 500;
 
 interface CachedDomainEntry {

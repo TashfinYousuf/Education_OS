@@ -377,17 +377,17 @@ html:not(.dark) .eos-public-surface button.bg-gradient-to-r {
   color: #ffffff !important;
 }
 
-/* Tenant institutional websites Dark Mode (consistent deep slate + high-contrast typography) */
+/* Tenant institutional websites Dark Mode (overrides inline CSS vars with !important) */
 html.dark .school-site-surface {
   background-color: #0b1220 !important;
   color: #f8fafc !important;
-  --site-navy: #f8fafc;
-  --site-royal: #93c5fd;
-  --site-ivory: #0f172a;
-  --site-soft-blue: #111c33;
-  --site-text: #f8fafc;
-  --site-muted: #94a3b8;
-  --site-border: #1e293b;
+  --site-navy: #f8fafc !important;
+  --site-royal: #93c5fd !important;
+  --site-ivory: #152036 !important;
+  --site-soft-blue: #1a2742 !important;
+  --site-text: #f8fafc !important;
+  --site-muted: #cbd5e1 !important;
+  --site-border: #263554 !important;
 }
 html.dark .school-site-surface main,
 html.dark .school-site-surface section {
@@ -402,8 +402,9 @@ html.dark .school-site-surface header {
   border-color: #1e293b !important;
 }
 html.dark .school-site-surface header a,
-html.dark .school-site-surface header button {
-  color: #e2e8f0 !important;
+html.dark .school-site-surface header button,
+html.dark .school-site-surface header div {
+  color: #f1f5f9 !important;
 }
 html.dark .school-site-surface header a:hover,
 html.dark .school-site-surface header button:hover {
@@ -411,8 +412,10 @@ html.dark .school-site-surface header button:hover {
 }
 html.dark .school-site-surface .bg-white,
 html.dark .school-site-surface .bg-white\/95,
-html.dark .school-site-surface .bg-\[\#FAF9F5\],
-html.dark .school-site-surface .bg-\[\#EEF4F9\],
+html.dark .school-site-surface [class*="bg-[#FAF9F5]"],
+html.dark .school-site-surface [class*="bg-[#EEF4F9]"],
+html.dark .school-site-surface [class*="bg-[var(--site-ivory"],
+html.dark .school-site-surface [class*="bg-[var(--site-soft-blue"],
 html.dark .school-site-surface .bg-slate-50,
 html.dark .school-site-surface .bg-slate-100 {
   background-color: #152036 !important;
@@ -425,20 +428,21 @@ html.dark .school-site-surface h4,
 html.dark .school-site-surface .text-slate-900,
 html.dark .school-site-surface .text-slate-800,
 html.dark .school-site-surface .text-slate-700,
-html.dark .school-site-surface .text-\[\#173B67\],
-html.dark .school-site-surface .text-\[\#263445\] {
+html.dark .school-site-surface [class*="text-[#173B67]"],
+html.dark .school-site-surface [class*="text-[#263445]"],
+html.dark .school-site-surface [class*="text-[var(--site-navy"] {
   color: #f8fafc !important;
 }
 html.dark .school-site-surface p,
 html.dark .school-site-surface .text-slate-600,
 html.dark .school-site-surface .text-slate-500,
-html.dark .school-site-surface .text-\[\#64748B\] {
+html.dark .school-site-surface [class*="text-[#64748B]"] {
   color: #cbd5e1 !important;
 }
 html.dark .school-site-surface .border-slate-200,
 html.dark .school-site-surface .border-slate-300,
-html.dark .school-site-surface .border-\[\#E5E9EF\] {
-  border-color: #23324d !important;
+html.dark .school-site-surface [class*="border-[#E5E9EF]"] {
+  border-color: #263554 !important;
 }
 html.dark .school-site-surface a.bg-\[\#D9A441\],
 html.dark .school-site-surface button.bg-\[\#D9A441\] {
