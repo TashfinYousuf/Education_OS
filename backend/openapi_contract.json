@@ -33349,6 +33349,25 @@
       "get": {
         "description": "Return only open admission sessions and their public class options for the verified origin.",
         "operationId": "get_public_admission_options_api_v1_public_site_admissions_options_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Slug"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -33357,6 +33376,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Get Public Admission Options",
@@ -33407,7 +33436,7 @@
     },
     "/api/v1/public/site/admissions/quote": {
       "get": {
-        "description": "Computes a live, Decimal-exact admission fee quote from the tenant's active session\nconfiguration (resolved strictly from verified Origin hostname).\nAny update made by the tenant admin takes effect immediately on the next call.",
+        "description": "Computes a live, Decimal-exact admission fee quote from the tenant's active session\nconfiguration (resolved strictly from verified Origin hostname, or slug on platform preview hosts).",
         "operationId": "get_public_admission_fee_quote_api_v1_public_site_admissions_quote_get",
         "parameters": [
           {
@@ -33458,6 +33487,23 @@
                 }
               ],
               "title": "Session Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Slug"
             }
           },
           {

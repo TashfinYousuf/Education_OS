@@ -1686,13 +1686,22 @@ export default function UnifiedWebsiteAdminPage() {
                           onChange={async (e) => {
                             const file = e.target.files?.[0];
                             if (!file) return;
-                            const fd = new FormData();
-                            fd.append("file", file);
-                            const res = await fetchWithTenant(`/api/v1/website/admin/media/${a.id}/replace`, {
-                              method: "PUT",
-                              body: fd,
-                            });
-                            if (res.ok) window.location.reload();
+                            setBusy(true);
+                            try {
+                              const fd = new FormData();
+                              fd.append("file", file);
+                              const res = await fetchWithTenant(`/api/v1/website/admin/media/${a.id}/replace`, {
+                                method: "PUT",
+                                body: fd,
+                              });
+                              const updated = await res.json().catch(() => null);
+                              if (res.ok && updated) {
+                                setAssets((prev) => prev.map((item) => (item.id === a.id ? { ...item, ...updated } : item)));
+                                setBanner({ type: "ok", text: `Replaced "${a.file_name}" successfully.` });
+                              }
+                            } finally {
+                              setBusy(false);
+                            }
                           }}
                         />
                       </label>
@@ -1701,10 +1710,18 @@ export default function UnifiedWebsiteAdminPage() {
                         disabled={busy}
                         onClick={async () => {
                           if (!window.confirm(`Delete "${a.file_name}" permanently?`)) return;
-                          const res = await fetchWithTenant(`/api/v1/website/admin/media/${a.id}`, {
-                            method: "DELETE",
-                          });
-                          if (res.ok) window.location.reload();
+                          setBusy(true);
+                          try {
+                            const res = await fetchWithTenant(`/api/v1/website/admin/media/${a.id}`, {
+                              method: "DELETE",
+                            });
+                            if (res.ok) {
+                              setAssets((prev) => prev.filter((item) => item.id !== a.id));
+                              setBanner({ type: "ok", text: `Deleted "${a.file_name}" from Media Library.` });
+                            }
+                          } finally {
+                            setBusy(false);
+                          }
                         }}
                         className="px-2 py-1 rounded bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-semibold hover:bg-rose-100"
                       >

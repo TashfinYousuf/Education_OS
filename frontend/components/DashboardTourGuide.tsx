@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Compass, X, ChevronLeft, ChevronRight, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, ArrowUp, X, ChevronLeft, ChevronRight, CheckCircle2 } from "lucide-react";
 import { useLanguage } from "@/components/providers";
 
 interface TourStep {
@@ -9,115 +9,101 @@ interface TourStep {
   titleBn: string;
   descEn: string;
   descBn: string;
-  locationEn: string;
-  locationBn: string;
+  menuLabelEn: string;
+  menuLabelBn: string;
+  anchor: "sidebar-top" | "sidebar-mid" | "sidebar-bottom" | "header-right";
 }
 
 const ROLE_TOURS: Record<string, TourStep[]> = {
   admin: [
     {
-      titleEn: "Welcome to Your School Command Center",
-      titleBn: "আপনার স্কুল কমান্ড সেন্টারে স্বাগতম",
-      descEn: "Use the left sidebar to switch between Students, Admissions, Finance, Website & CMS, and Library.",
-      descBn: "বাম পাশের মেনু থেকে শিক্ষার্থী, ভর্তি, হিসাবরক্ষণ, ওয়েবসাইট ও লাইব্রেরি সহজেই পরিচালনা করুন।",
-      locationEn: "Sidebar Navigation",
-      locationBn: "সাইডবার নেভিগেশন",
+      titleEn: "Welcome! Let's orient you in 30 seconds",
+      titleBn: "স্বাগতম! ৩০ সেকেন্ডে আপনার ড্যাশবোর্ড চিনে নিন",
+      descEn: "This left sidebar is your main menu — Students, Daily Attendance, Results, and Fee Ledger are right here.",
+      descBn: "বাম পাশের এই মেনু থেকেই শিক্ষার্থী তালিকা, দৈনিক হাজিরা, ফলাফল ও ফি লেজার পরিচালনা করবেন।",
+      menuLabelEn: "Left Menu -> Daily Operations",
+      menuLabelBn: "বাম মেনু -> দৈনন্দিন কার্যক্রম",
+      anchor: "sidebar-top",
     },
     {
-      titleEn: "Online Admissions & Prospectus Fees",
-      titleBn: "অনলাইন ভর্তি ও ফি ব্যবস্থাপনা",
-      descEn: "Review online applications, verify manual/office payments, inspect student passport photos, and issue final admission receipts.",
-      descBn: "অনলাইন আবেদন যাচাই, পেমেন্ট কনফার্মেশন, শিক্ষার্থীর পাসপোর্ট ছবি এবং চূড়ান্ত ভর্তি রসিদ প্রদান করুন।",
-      locationEn: "Dashboard -> Admissions",
-      locationBn: "ড্যাশবোর্ড -> ভর্তি কার্যক্রম",
+      titleEn: "Website CMS, Admissions & Smart Library",
+      titleBn: "ওয়েবসাইট, অনলাইন ভর্তি ও স্মার্ট লাইব্রেরি",
+      descEn: "Scroll down this sidebar for Website & CMS (publish notices/media), Admissions (verify fees & receipts), and Smart Library (books & PDF tokens).",
+      descBn: "একটু নিচেই পাবেন প্রতিষ্ঠানের ওয়েবসাইট, অনলাইন ভর্তি যাচাই এবং বই ও পিডিএফ লাইব্রেরি।",
+      menuLabelEn: "Left Menu -> Institution & Staff",
+      menuLabelBn: "বাম মেনু -> প্রতিষ্ঠান ও শিক্ষক",
+      anchor: "sidebar-mid",
     },
     {
-      titleEn: "Student 360, Fees History & Digital ID Cards",
-      titleBn: "স্টুডেন্ট ৩৬০, ফি হিস্ট্রি ও আইডি কার্ড",
-      descEn: "Open any student profile to inspect full fee payment history, receipts with passport photos, and printable Student ID cards.",
-      descBn: "যেকোনো শিক্ষার্থীর প্রোফাইলে সম্পূর্ণ ফি হিস্ট্রি, ছবিযুক্ত রসিদ ও প্রিন্টযোগ্য আইডি কার্ড দেখুন।",
-      locationEn: "Dashboard -> Students",
-      locationBn: "ড্যাশবোর্ড -> শিক্ষার্থী তালিকা",
+      titleEn: "Subscription, Domains & Settings",
+      titleBn: "সাবস্ক্রিপশন, ডোমেইন ও সেটিংস",
+      descEn: "Check your subscription countdown, billing invoices, and custom domain DNS verification inside Settings.",
+      descBn: "আপনার সাবস্ক্রিপশনের মেয়াদ, বিলিং ও কাস্টম ডোমেইন ভেরিফিকেশন নিচের সেটিংস মেনুতে পাবেন।",
+      menuLabelEn: "Bottom Left -> Settings",
+      menuLabelBn: "নিচে বামে -> সেটিংস",
+      anchor: "sidebar-bottom",
     },
     {
-      titleEn: "Website CMS, Media Library & Smart Library",
-      titleBn: "ওয়েবসাইট সিএমএস ও ডিজিটাল লাইব্রেরি",
-      descEn: "Publish notices, edit/replace/delete uploaded media, manage physical books & PDFs, and issue student library tokens.",
-      descBn: "নোটিশ প্রকাশ, মিডিয়া এডিট/ডিলিট এবং বই ও পিডিএফ লাইব্রেরি টোকেন পরিচালনা করুন।",
-      locationEn: "Website & CMS / Library",
-      locationBn: "ওয়েবসাইট / লাইব্রেরি",
+      titleEn: "Theme, Bangla/English & Profile",
+      titleBn: "থিম, বাংলা/ইংরেজি ও প্রোফাইল",
+      descEn: "Switch Light/Dark mode, toggle বাংলা/EN, or open your Profile & MFA security settings from the top-right bar.",
+      descBn: "উপরের ডান পাশ থেকে লাইট/ডার্ক থিম, বাংলা/ইংরেজি ভাষা এবং প্রোফাইল ও নিরাপত্তা সেটিংস পরিবর্তন করুন।",
+      menuLabelEn: "Top Right Header Controls",
+      menuLabelBn: "উপরে ডান পাশের কন্ট্রোল",
+      anchor: "header-right",
     },
   ],
   teacher: [
     {
-      titleEn: "Daily Attendance & Offline Sync",
-      titleBn: "দৈনিক হাজিরা ও অফলাইন সিঙ্ক",
-      descEn: "Mark attendance for your assigned classes even during brief internet outages — entries sync automatically when online.",
-      descBn: "ইন্টারনেট না থাকলেও আপনার শ্রেণির হাজিরা নিন; সংযোগ ফিরে এলে স্বয়ংক্রিয়ভাবে সিঙ্ক হবে।",
-      locationEn: "Dashboard -> Daily Attendance",
-      locationBn: "ড্যাশবোর্ড -> ডিজিটাল হাজিরা",
+      titleEn: "Daily Attendance & Classroom Tools",
+      titleBn: "ডিজিটাল হাজিরা ও শ্রেণিকক্ষ",
+      descEn: "Use the left menu to take Daily Attendance (works offline too), enter exam marks, and manage Smart Library books & PDFs.",
+      descBn: "বাম মেনু থেকে দৈনিক হাজিরা (অফলাইনেও কাজ করে), পরীক্ষার নম্বর এবং লাইব্রেরি পরিচালনা করুন।",
+      menuLabelEn: "Left Menu -> Classroom Operations",
+      menuLabelBn: "বাম মেনু -> শ্রেণিকক্ষ ও পাঠদান",
+      anchor: "sidebar-top",
     },
     {
-      titleEn: "Voice Diary AI & Academic Routines",
-      titleBn: "ভয়েস ডায়েরি ও পাঠ্যক্রম",
-      descEn: "Use the top Voice Diary AI button to record lesson notes quickly and manage exam marks for your subjects.",
-      descBn: "উপরের ভয়েস ডায়েরি বাটনে ক্লিক করে দ্রুত লেসন নোট তৈরি করুন এবং পরীক্ষার নম্বর দিন।",
-      locationEn: "Header -> Voice Diary AI",
-      locationBn: "হেডার -> ভয়েস ডায়েরি AI",
-    },
-    {
-      titleEn: "Library Books, PDFs & Tokens",
-      titleBn: "লাইব্রেরি বই, পিডিএফ ও টোকেন",
-      descEn: "Upload study PDFs, track physical library copies, and issue book borrow tokens to students.",
-      descBn: "পড়াশোনার পিডিএফ যোগ করুন, বইয়ের সংখ্যা দেখুন এবং শিক্ষার্থীদের লাইব্রেরি টোকেন দিন।",
-      locationEn: "Dashboard -> Library",
-      locationBn: "ড্যাশবোর্ড -> লাইব্রেরি",
+      titleEn: "Voice Diary AI & Preferences",
+      titleBn: "ভয়েস ডায়েরি ও সেটিংস",
+      descEn: "Tap Voice Diary AI in the top-right bar to dictate lesson notes, or switch theme and language anytime.",
+      descBn: "উপরের ডান পাশে ভয়েস ডায়েরি AI দিয়ে দ্রুত লেসন নোট লিখুন এবং থিম/ভাষা পরিবর্তন করুন।",
+      menuLabelEn: "Top Right Header",
+      menuLabelBn: "উপরে ডান পাশ",
+      anchor: "header-right",
     },
   ],
   guardian: [
     {
-      titleEn: "Your Linked Children's Academic Hub",
-      titleBn: "আপনার সন্তানের একাডেমিক পোর্টাল",
-      descEn: "View attendance, exam results, notices, and verified fee payment history strictly for your linked children.",
-      descBn: "শুধুমাত্র আপনার যুক্ত সন্তানের হাজিরা, পরীক্ষার ফলাফল, নোটিশ ও ফি পরিশোধের ইতিহাস দেখুন।",
-      locationEn: "Guardian Dashboard",
-      locationBn: "অভিভাবক ড্যাশবোর্ড",
-    },
-    {
-      titleEn: "Digital Student ID Card & Receipts",
-      titleBn: "ডিজিটাল স্টুডেন্ট আইডি কার্ড ও রসিদ",
-      descEn: "Access and print your child's official Student ID card and download verified fee receipts anytime.",
-      descBn: "যেকোনো সময় আপনার সন্তানের অফিসিয়াল স্টুডেন্ট আইডি কার্ড ও ফি রসিদ প্রিন্ট করুন।",
-      locationEn: "Profile / Finance",
-      locationBn: "প্রোফাইল / ফি হিসাব",
+      titleEn: "Your Linked Children's Portal",
+      titleBn: "অভিভাবক পোর্টালে স্বাগতম",
+      descEn: "Use the left sidebar to check Attendance, Exam Results, Fee Receipts, and your child's Digital ID Card.",
+      descBn: "বাম মেনু থেকে আপনার সন্তানের হাজিরা, পরীক্ষার ফলাফল, ফি রসিদ ও ডিজিটাল আইডি কার্ড দেখুন।",
+      menuLabelEn: "Left Menu -> Guardian Portal",
+      menuLabelBn: "বাম মেনু -> অভিভাবক পোর্টাল",
+      anchor: "sidebar-top",
     },
   ],
   student: [
     {
-      titleEn: "Welcome to Your Learning Workspace",
-      titleBn: "আপনার লার্নিং ওয়ার্কস্পেসে স্বাগতম",
-      descEn: "Explore Learning Studio for syllabus-aligned study help, check your class routine, and view your Digital Student ID Card.",
-      descBn: "লার্নিং স্টুডিওতে পড়াশোনার সহায়তা নিন, ক্লাস রুটিন দেখুন এবং আপনার ডিজিটাল আইডি কার্ড সংরক্ষণ করুন।",
-      locationEn: "Learning Studio & Profile",
-      locationBn: "লার্নিং স্টুডিও ও প্রোফাইল",
-    },
-    {
-      titleEn: "Digital PDF Library & Borrow Tokens",
-      titleBn: "ডিজিটাল পিডিএফ লাইব্রেরি ও টোকেন",
-      descEn: "Open the Library menu to read school-approved PDFs and track your active physical book borrow tokens.",
-      descBn: "লাইব্রেরি মেনু থেকে স্কুলের অনুমোদিত পিডিএফ পড়ুন এবং আপনার বই ধার নেওয়ার টোকেন দেখুন।",
-      locationEn: "Dashboard -> Library",
-      locationBn: "ড্যাশবোর্ড -> লাইব্রেরি",
+      titleEn: "Learning Studio & Smart Library",
+      titleBn: "লার্নিং স্টুডিও ও স্মার্ট লাইব্রেরি",
+      descEn: "Use the left menu for Learning Studio study help, Smart Library PDFs & borrow tokens, and your Digital ID Card.",
+      descBn: "বাম মেনু থেকে লার্নিং স্টুডিও, ডিজিটাল পিডিএফ লাইব্রেরি ও আপনার স্টুডেন্ট আইডি কার্ড ব্যবহার করুন।",
+      menuLabelEn: "Left Menu -> Student Workspace",
+      menuLabelBn: "বাম মেনু -> শিক্ষার্থী মেনু",
+      anchor: "sidebar-top",
     },
   ],
   superadmin: [
     {
       titleEn: "Platform Owner Control Center",
-      titleBn: "প্ল্যাটফর্ম ওনার কন্ট্রোল সেন্টার",
-      descEn: "Monitor all schools, subscriptions, promotions & owner vouchers, support tickets, and security alerts in one console.",
-      descBn: "সব স্কুল, সাবস্ক্রিপশন, ভাউচার, সাপোর্ট টিকিট ও সিকিউরিটি অ্যালার্ট এক জায়গা থেকে পরিচালনা করুন।",
-      locationEn: "Dashboard -> Platform Console",
-      locationBn: "ড্যাশবোর্ড -> প্ল্যাটফর্ম কনসোল",
+      titleBn: "প্ল্যাটফর্ম ওনার কনসোল",
+      descEn: "Manage all schools, subscriptions, vouchers, and support tickets directly from the left navigation.",
+      descBn: "বাম মেনু থেকে সব স্কুল, সাবস্ক্রিপশন, ভাউচার ও সাপোর্ট টিকিট পরিচালনা করুন।",
+      menuLabelEn: "Left Menu -> Platform Console",
+      menuLabelBn: "বাম মেনু -> প্ল্যাটফর্ম কনসোল",
+      anchor: "sidebar-top",
     },
   ],
 };
@@ -158,97 +144,88 @@ export default function DashboardTourGuide({
     onClose();
   };
 
+  // Position anchored next to the actual sidebar / header region being explained
+  const positionClass =
+    current.anchor === "sidebar-top"
+      ? "top-24 left-4 md:left-72"
+      : current.anchor === "sidebar-mid"
+      ? "top-1/3 left-4 md:left-72"
+      : current.anchor === "sidebar-bottom"
+      ? "bottom-12 left-4 md:left-72"
+      : "top-20 right-4 sm:right-8";
+
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="EducationOS Guided Tour"
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+      aria-label="First-Time Onboarding Guide"
+      className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-[1px] pointer-events-auto"
     >
-      <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#111318] border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 bg-gradient-to-r from-[#173B67] to-[#285C91] text-white flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-bold">
-            <Compass size={16} className="text-[#F6D78F]" />
-            <span>
-              {isBn ? "গাইডেড ট্যুর" : "Quick System Tour"} &bull; {stepIdx + 1}/{steps.length}
-            </span>
+      <div
+        className={`fixed ${positionClass} w-[calc(100vw-2rem)] max-w-sm rounded-2xl bg-white dark:bg-[#14171f] border border-slate-200 dark:border-white/15 shadow-2xl p-5 space-y-3 animate-in fade-in slide-in-from-left-3 duration-200`}
+      >
+        {/* Animated Directional Arrow Pointer */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold">
+            {current.anchor === "header-right" ? (
+              <ArrowUp size={13} className="animate-bounce" />
+            ) : (
+              <ArrowLeft size={13} className="animate-pulse" />
+            )}
+            <span>{isBn ? current.menuLabelBn : current.menuLabelEn}</span>
           </div>
           <button
             type="button"
             onClick={finish}
-            aria-label="Skip guided tour"
-            className="p-1 rounded-lg hover:bg-white/15 transition-colors"
+            aria-label="Close onboarding guide"
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
           >
-            <X size={16} />
+            <X size={15} />
           </button>
         </div>
 
-        <div className="p-6 space-y-4">
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30">
-            {isBn ? current.locationBn : current.locationEn}
+        <h3 className="text-base font-bold text-slate-900 dark:text-white leading-snug">
+          {isBn ? current.titleBn : current.titleEn}
+        </h3>
+
+        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          {isBn ? current.descBn : current.descEn}
+        </p>
+
+        <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-white/10">
+          <span className="text-[11px] font-semibold text-slate-400">
+            {stepIdx + 1} / {steps.length}
           </span>
-
-          <h3 className="text-lg font-bold text-slate-900 dark:text-white leading-snug">
-            {isBn ? current.titleBn : current.titleEn}
-          </h3>
-
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            {isBn ? current.descBn : current.descEn}
-          </p>
-
-          {/* Progress Dots */}
-          <div className="flex items-center gap-1.5 pt-1">
-            {steps.map((_, i) => (
-              <span
-                key={i}
-                className={`h-1.5 rounded-full transition-all ${
-                  i === stepIdx ? "w-6 bg-indigo-600" : "w-1.5 bg-slate-200 dark:bg-slate-700"
-                }`}
-              />
-            ))}
-          </div>
-
-          <div className="flex items-center justify-between pt-2">
-            <button
-              type="button"
-              onClick={finish}
-              className="text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            >
-              {isBn ? "এড়িয়ে যান" : "Skip tour"}
-            </button>
-
-            <div className="flex items-center gap-2">
-              {stepIdx > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5"
-                >
-                  <ChevronLeft size={14} />
-                  <span>{isBn ? "পূর্ববর্তী" : "Back"}</span>
-                </button>
-              )}
-
-              {isLast ? (
-                <button
-                  type="button"
-                  onClick={finish}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm"
-                >
-                  <CheckCircle2 size={14} />
-                  <span>{isBn ? "শুরু করুন" : "Get Started"}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setStepIdx((i) => Math.min(steps.length - 1, i + 1))}
-                  className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm"
-                >
-                  <span>{isBn ? "পরবর্তী" : "Next"}</span>
-                  <ChevronRight size={14} />
-                </button>
-              )}
-            </div>
+          <div className="flex items-center gap-2">
+            {stepIdx > 0 && (
+              <button
+                type="button"
+                onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200"
+              >
+                <ChevronLeft size={13} />
+                <span>{isBn ? "আগে" : "Back"}</span>
+              </button>
+            )}
+            {isLast ? (
+              <button
+                type="button"
+                onClick={finish}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+              >
+                <CheckCircle2 size={13} />
+                <span>{isBn ? "বুঝেছি" : "Got it"}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setStepIdx((i) => Math.min(steps.length - 1, i + 1))}
+                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+              >
+                <span>{isBn ? "পরবর্তী" : "Next"}</span>
+                <ChevronRight size={13} />
+              </button>
+            )}
           </div>
         </div>
       </div>

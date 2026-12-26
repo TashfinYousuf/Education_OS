@@ -561,28 +561,31 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               <WorkspaceSwitcher />
             </div>
 
-            {/* 30-Day Free Trial / License Countdown Badge for Admin */}
-            {subStatus && userRole === "admin" && (
-              <Link
-                href="/dashboard/settings?tab=billing"
-                className={`hidden xl:flex items-center gap-2 px-2 py-1 rounded-xl text-xs font-semibold border transition-all shrink-0 ${
-                  subStatus.days_remaining <= 5 || subStatus.subscription_status === "EXPIRED"
-                    ? "bg-red-50 dark:bg-red-500/10 border-red-300 dark:border-red-500/30 text-red-700 dark:text-red-400 animate-pulse"
-                    : "bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/20 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20"
-                }`}
-                title="Institutional SaaS Subscription Status"
-              >
-                <Sparkles size={13} className={subStatus.days_remaining <= 5 ? "text-red-500" : "text-amber-500"} />
-                <span>
-                  {subStatus.is_trial || subStatus.plan_key === "free_trial"
-                    ? `${language === "EN" ? "30-Day Free Trial" : "৩০ দিনের ফ্রি ট্রায়াল"} • ${subStatus.days_remaining} ${language === "EN" ? "days left" : "দিন বাকি"}`
-                    : `${subStatus.plan_name} • ${subStatus.days_remaining}d`}
-                </span>
-                <span className="text-[10px] uppercase font-xs bg-amber-200 dark:bg-amber-400/20 px-1.5 py-0.5 rounded text-amber-900 dark:text-amber-200">
-                  {subStatus.subscription_status === "EXPIRED" ? (language === "EN" ? "Expired" : "মেয়াদোত্তীর্ণ") : (language === "EN" ? "Upgrade" : "আপগ্রেড")}
-                </span>
-              </Link>
-            )}
+            {/* Subscription Expiry Warning — shown ONLY within last 7 days or when expired (full counter lives in Settings -> Billing) */}
+            {subStatus &&
+              userRole === "admin" &&
+              (subStatus.days_remaining <= 7 || subStatus.subscription_status === "EXPIRED") && (
+                <Link
+                  href="/dashboard/settings?tab=billing"
+                  className={`hidden xl:flex items-center gap-2 px-2.5 py-1 rounded-xl text-xs font-semibold border transition-all shrink-0 ${
+                    subStatus.subscription_status === "EXPIRED" || subStatus.days_remaining <= 0
+                      ? "bg-red-50 dark:bg-red-500/10 border-red-300 dark:border-red-500/30 text-red-700 dark:text-red-400"
+                      : "bg-amber-50 dark:bg-amber-500/10 border-amber-300 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20"
+                  }`}
+                  title="Subscription renewal reminder"
+                >
+                  <Sparkles size={13} className={subStatus.days_remaining <= 0 ? "text-red-500" : "text-amber-500"} />
+                  <span>
+                    {subStatus.subscription_status === "EXPIRED" || subStatus.days_remaining <= 0
+                      ? language === "EN"
+                        ? "Subscription Expired"
+                        : "সাবস্ক্রিপশন মেয়াদোত্তীর্ণ"
+                      : language === "EN"
+                      ? `${subStatus.days_remaining} days left`
+                      : `${subStatus.days_remaining} দিন বাকি`}
+                  </span>
+                </Link>
+              )}
           </div>
 
           {/* Right: Voice-to-Diary Trigger, Theme Switcher, Language Toggle, User Profile */}
@@ -601,18 +604,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 <span className="hidden sm:inline">Voice Diary AI</span>
               </button>
             )}
-
-            {/* Guided System Tour Trigger */}
-            <button
-              type="button"
-              onClick={() => setIsTourOpen(true)}
-              aria-label="Open guided system tour"
-              title={language === "EN" ? "Quick System Tour" : "সিস্টেম ট্যুর গাইড"}
-              className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-semibold hover:bg-gray-50 dark:hover:bg-white/5 transition-colors bg-white dark:bg-black/40 text-gray-700 dark:text-gray-300 shadow-sm shrink-0"
-            >
-              <Compass size={14} className="text-indigo-500" />
-              <span className="hidden lg:inline">{language === "EN" ? "Tour" : "গাইড"}</span>
-            </button>
 
             {/* Global Theme Toggle (Light / Dark / System) */}
             <ThemeToggle />

@@ -57,7 +57,7 @@ export default function StudentsDirectoryPage() {
   // Student 360 Workspace State
   const [profile360, setProfile360] = useState<any | null>(null);
   const [loading360, setLoading360] = useState(false);
-  const [active360Tab, setActive360Tab] = useState<"card" | "academic" | "personal" | "guardian" | "history" | "portal">("card");
+  const [active360Tab, setActive360Tab] = useState<"card" | "idcard" | "academic" | "personal" | "guardian" | "history" | "portal">("card");
   const [isEditing360, setIsEditing360] = useState(false);
   const [saving360, setSaving360] = useState(false);
   const [editSuccessMsg, setEditSuccessMsg] = useState<string | null>(null);
@@ -1416,6 +1416,12 @@ export default function StudentsDirectoryPage() {
                     Digital Twin Card
                   </button>
                   <button
+                    onClick={() => setActive360Tab("idcard")}
+                    className={`px-3 py-2 border-b-2 transition-colors whitespace-nowrap ${active360Tab === "idcard" ? "border-blue-600 text-blue-600 dark:text-blue-400 font-bold" : "border-transparent text-gray-500 hover:text-gray-900 dark:hover:text-white"}`}
+                  >
+                    ID Card
+                  </button>
+                  <button
                     onClick={() => setActive360Tab("academic")}
                     className={`px-3 py-2 border-b-2 transition-colors whitespace-nowrap ${active360Tab === "academic" ? "border-blue-600 text-blue-600 dark:text-blue-400 font-bold" : "border-transparent text-gray-500 hover:text-gray-900 dark:hover:text-white"}`}
                   >
@@ -1445,9 +1451,27 @@ export default function StudentsDirectoryPage() {
                 {/* TAB 1: Digital Twin Card (Official Printable) */}
                 {active360Tab === "card" && (
                   <div className="font-serif text-black p-6 bg-white border border-gray-300 rounded-2xl print:border-none print:p-0 text-xs leading-relaxed">
-                    <div className="text-center border-b-2 border-black pb-3 mb-4">
-                      <h2 className="text-xl font-black uppercase tracking-wider">{name}</h2>
-                      <p className="text-[10px] text-gray-600 italic">Student Cumulative Profile & Academic History</p>
+                    <div className="relative border-b-2 border-black pb-3 mb-4 flex items-center justify-between gap-4">
+                      <div className="w-20 shrink-0 hidden sm:block" />
+                      <div className="text-center flex-1">
+                        <h2 className="text-xl font-black uppercase tracking-wider">{name}</h2>
+                        <p className="text-[10px] text-gray-600 italic">Student Cumulative Profile & Academic History</p>
+                      </div>
+                      {/* Standard BD Admission / Transcript Passport Photo Corner */}
+                      <div className="w-20 h-24 rounded-md border border-gray-400 bg-gray-50 overflow-hidden flex items-center justify-center shrink-0">
+                        {profile360.student?.photo_url || profile360.student?.passport_photo_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={profile360.student?.photo_url || profile360.student?.passport_photo_url}
+                            alt={`${profile360.student?.name || "Student"} passport photo`}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span className="text-[9px] font-sans font-semibold text-gray-400 text-center px-1 leading-tight">
+                            Passport Photo
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-gray-50 p-3 rounded-xl mb-4 font-sans text-xs border border-gray-200">
@@ -1511,25 +1535,6 @@ export default function StudentsDirectoryPage() {
                       )}
                     </div>
 
-                    {/* Premium Digital Student ID Card */}
-                    <div className="mb-6 font-sans">
-                      <h4 className="font-bold text-[11px] uppercase border-b border-gray-200 pb-1 mb-3">
-                        Student Identity Card &amp; Passport Photo
-                      </h4>
-                      <StudentIdCard
-                        schoolName={institution.name || "Institution"}
-                        schoolLogoUrl={(institution as unknown as Record<string, string | null | undefined>).logo_url ?? null}
-                        schoolAddress={institution.address}
-                        studentName={profile360.student?.name || "Student"}
-                        studentIdCode={profile360.student?.roll_number || profile360.student?.admission_no || String(profile360.student?.id || "").slice(0, 8)}
-                        classNameLabel={profile360.student?.class_name || "Class"}
-                        section={profile360.student?.section}
-                        sessionLabel={profile360.student?.academic_year || "2026-27"}
-                        guardianPhone={profile360.student?.emergency_contact || profile360.student?.guardian_phone}
-                        photoUrl={profile360.student?.photo_url || profile360.student?.passport_photo_url}
-                      />
-                    </div>
-
                     {/* Fee Clearance Ledger */}
                     <div className="mb-6 font-sans text-xs">
                       <h4 className="font-bold text-[11px] uppercase border-b border-gray-200 pb-1 mb-2">Fee Clearance Ledger</h4>
@@ -1546,6 +1551,26 @@ export default function StudentsDirectoryPage() {
                         </div>
                       )}
                     </div>
+                  </div>
+                )}
+
+                {/* TAB 1B: Dedicated Student ID Card */}
+                {active360Tab === "idcard" && (
+                  <div className="p-4 flex justify-center">
+                    <StudentIdCard
+                      schoolName={institution.name || "Institution"}
+                      schoolLogoUrl={(institution as unknown as Record<string, string | null | undefined>).logo_url ?? null}
+                      schoolAddress={institution.address}
+                      studentName={profile360.student?.name || "Student"}
+                      studentIdCode={profile360.student?.admission_number || profile360.student?.roll_number || String(profile360.student?.id || "").slice(0, 8)}
+                      classNameLabel={profile360.student?.class_name || "Class"}
+                      section={profile360.student?.section}
+                      rollNumber={profile360.student?.roll_number}
+                      bloodGroup={profile360.student?.blood_group}
+                      sessionLabel={profile360.student?.academic_year || "2026-27"}
+                      guardianPhone={profile360.student?.emergency_contact || profile360.student?.guardian_phone}
+                      photoUrl={profile360.student?.photo_url || profile360.student?.passport_photo_url}
+                    />
                   </div>
                 )}
 

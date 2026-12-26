@@ -1482,11 +1482,14 @@ def _public_site_origin_hostname(request: Request) -> str:
 @public_router.get("/admissions/options")
 def get_public_admission_options(
     request: Request,
+    slug: Optional[str] = Query(default=None, max_length=80),
     db: Session = Depends(get_public_db),
 ):
     """Return only open admission sessions and their public class options for the verified origin."""
     hostname = _public_site_origin_hostname(request)
-    tenant_id, cfg, _, _ = _require_resolved_public_site(db, request, None, hostname)
+    from app.services.domain_service import is_platform_control_host
+    effective_slug = slug if is_platform_control_host(hostname) else None
+    tenant_id, cfg, _, _ = _require_resolved_public_site(db, request, effective_slug, hostname)
     today = datetime.date.today()
     sessions = (
         db.query(AdmissionSession)
@@ -1746,21 +1749,23 @@ def get_public_admission_fee_quote(
     medium: str = Query(default="Bangla", max_length=20),
     channel: str = Query(default="ONLINE", max_length=20),
     session_id: Optional[str] = Query(None, max_length=36),
+    slug: Optional[str] = Query(default=None, max_length=80),
     include_academic_programs: bool = Query(default=False),
     db: Session = Depends(get_public_db),
 ):
     """
     Computes a live, Decimal-exact admission fee quote from the tenant's active session
-    configuration (resolved strictly from verified Origin hostname).
-    Any update made by the tenant admin takes effect immediately on the next call.
+    configuration (resolved strictly from verified Origin hostname, or slug on platform preview hosts).
     """
     from app.services.admission_fee_engine import (
         calculate_admission_fee_quote,
         extract_fee_matrix_from_session,
     )
+    from app.services.domain_service import is_platform_control_host
 
     hostname = _public_site_origin_hostname(request)
-    tenant_id, cfg, _, _ = _require_resolved_public_site(db, request, None, hostname)
+    effective_slug = slug if is_platform_control_host(hostname) else None
+    tenant_id, cfg, _, _ = _require_resolved_public_site(db, request, effective_slug, hostname)
     tid = str(tenant_id)
 
     sess = None

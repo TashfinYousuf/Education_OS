@@ -292,17 +292,24 @@
 
 /* ═══════════════════════════════════════════════════════════
    GENUINE LIGHT & DARK THEME SUPPORT FOR PUBLIC & TENANT SITES
-   Ensures clicking ThemeToggle visibly switches Light <-> Dark
-   across EducationOS landing pages and tenant school websites.
+   Crisp, high-contrast editorial palettes (no muddy grey slabs,
+   no invisible text on dark navy, no white-on-white buttons).
 ═══════════════════════════════════════════════════════════ */
 html:not(.dark) .eos-public-surface {
-  background-color: #f8fafc !important;
+  background-color: #ffffff !important;
   color: #0f172a !important;
+}
+html:not(.dark) .eos-public-surface section {
+  background-image: none !important;
 }
 html:not(.dark) .eos-public-surface .bg-slate-950,
 html:not(.dark) .eos-public-surface .bg-slate-950\/60,
 html:not(.dark) .eos-public-surface .bg-slate-950\/50 {
   background-color: #ffffff !important;
+}
+html:not(.dark) .eos-public-surface .bg-slate-900\/30,
+html:not(.dark) .eos-public-surface .bg-slate-900\/20 {
+  background-color: #f8fafc !important;
 }
 html:not(.dark) .eos-public-surface .bg-slate-900,
 html:not(.dark) .eos-public-surface .bg-slate-900\/80,
@@ -323,26 +330,56 @@ html:not(.dark) .eos-public-surface .border-white\/10 {
 html:not(.dark) .eos-public-surface .text-white {
   color: #0f172a !important;
 }
+html:not(.dark) .eos-public-surface .text-slate-200,
 html:not(.dark) .eos-public-surface .text-slate-300,
 html:not(.dark) .eos-public-surface .text-slate-400 {
   color: #475569 !important;
+}
+html:not(.dark) .eos-public-surface .text-emerald-400,
+html:not(.dark) .eos-public-surface .text-emerald-300 {
+  color: #047857 !important;
+}
+html:not(.dark) .eos-public-surface .text-indigo-400,
+html:not(.dark) .eos-public-surface .text-indigo-300 {
+  color: #4338ca !important;
+}
+html:not(.dark) .eos-public-surface a.bg-slate-900,
+html:not(.dark) .eos-public-surface button.bg-slate-900 {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
 }
 html:not(.dark) .eos-public-surface a.bg-indigo-600,
 html:not(.dark) .eos-public-surface button.bg-indigo-600,
 html:not(.dark) .eos-public-surface a.bg-gradient-to-r,
 html:not(.dark) .eos-public-surface button.bg-gradient-to-r {
+  background-color: #4f46e5 !important;
   color: #ffffff !important;
 }
 
-/* Tenant institutional websites Dark Mode */
+/* Tenant institutional websites Dark Mode (high-contrast navy & warm slate) */
 html.dark .school-site-surface {
   background-color: #0b1220 !important;
-  color: #f1f5f9 !important;
+  color: #f8fafc !important;
+  --site-navy: #e2e8f0;
+  --site-royal: #93c5fd;
   --site-ivory: #111b2e;
   --site-soft-blue: #13223b;
-  --site-text: #f1f5f9;
+  --site-text: #f8fafc;
   --site-muted: #94a3b8;
   --site-border: #1e293b;
+}
+html.dark .school-site-surface header {
+  background-color: rgba(15, 23, 42, 0.96) !important;
+  border-color: #1e293b !important;
+}
+html.dark .school-site-surface header a,
+html.dark .school-site-surface header button {
+  color: #e2e8f0 !important;
+}
+html.dark .school-site-surface header a:hover,
+html.dark .school-site-surface header button:hover {
+  color: #ffffff !important;
 }
 html.dark .school-site-surface .bg-white,
 html.dark .school-site-surface .bg-white\/95,
@@ -350,13 +387,14 @@ html.dark .school-site-surface .bg-\[\#FAF9F5\],
 html.dark .school-site-surface .bg-\[\#EEF4F9\],
 html.dark .school-site-surface .bg-slate-50 {
   background-color: #111b2e !important;
-  color: #f1f5f9 !important;
+  color: #f8fafc !important;
 }
 html.dark .school-site-surface .text-slate-900,
 html.dark .school-site-surface .text-slate-800,
+html.dark .school-site-surface .text-slate-700,
 html.dark .school-site-surface .text-\[\#173B67\],
 html.dark .school-site-surface .text-\[\#263445\] {
-  color: #f1f5f9 !important;
+  color: #f8fafc !important;
 }
 html.dark .school-site-surface .text-slate-600,
 html.dark .school-site-surface .text-slate-500,
@@ -364,6 +402,11 @@ html.dark .school-site-surface .text-\[\#64748B\] {
   color: #cbd5e1 !important;
 }
 html.dark .school-site-surface .border-slate-200,
+html.dark .school-site-surface .border-slate-300,
 html.dark .school-site-surface .border-\[\#E5E9EF\] {
   border-color: #1e293b !important;
+}
+html.dark .school-site-surface footer {
+  background-color: #070d18 !important;
+  color: #f8fafc !important;
 }

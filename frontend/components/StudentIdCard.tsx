@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ShieldCheck, Printer } from "lucide-react";
+import { Printer } from "lucide-react";
 
 export interface StudentIdCardProps {
   schoolName: string;
@@ -11,6 +11,8 @@ export interface StudentIdCardProps {
   studentIdCode: string;
   classNameLabel: string;
   section?: string | null;
+  rollNumber?: string | null;
+  bloodGroup?: string | null;
   sessionLabel?: string;
   guardianPhone?: string | null;
   photoUrl?: string | null;
@@ -25,6 +27,8 @@ export default function StudentIdCard({
   studentIdCode,
   classNameLabel,
   section,
+  rollNumber,
+  bloodGroup,
   sessionLabel = "2026-27",
   guardianPhone,
   photoUrl,
@@ -37,37 +41,41 @@ export default function StudentIdCard({
     .join("");
 
   return (
-    <div className="space-y-3">
-      <div className="w-full max-w-sm rounded-3xl overflow-hidden border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0f172a] shadow-xl">
-        {/* Top Institutional Band */}
-        <div className="bg-[#173B67] text-white px-5 py-4 flex items-center gap-3">
-          {schoolLogoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={schoolLogoUrl}
-              alt={schoolName}
-              className="w-11 h-11 rounded-full object-cover border-2 border-[#D9A441] bg-white shrink-0"
-            />
-          ) : (
-            <div className="w-11 h-11 rounded-full border-2 border-[#D9A441] bg-[#285C91] flex items-center justify-center font-bold text-xs shrink-0">
-              {schoolName.slice(0, 2).toUpperCase()}
-            </div>
-          )}
-          <div className="min-w-0">
-            <div className="font-bold text-sm leading-tight truncate">{schoolName}</div>
-            {schoolAddress && (
-              <div className="text-[10px] text-white/75 truncate mt-0.5">{schoolAddress}</div>
+    <div className="space-y-4 font-sans">
+      {/* Authentic Bangladeshi Institutional Portrait Student ID Card */}
+      <div className="w-full max-w-[320px] rounded-2xl overflow-hidden border border-slate-300 bg-white text-slate-900 shadow-lg print:shadow-none">
+        {/* Institutional Navy Header + Gold Trim */}
+        <div className="bg-[#173B67] text-white px-4 pt-4 pb-3 text-center border-b-4 border-[#D9A441]">
+          <div className="flex items-center justify-center gap-2.5">
+            {schoolLogoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={schoolLogoUrl}
+                alt={schoolName}
+                className="w-10 h-10 rounded-full object-cover border-2 border-[#D9A441] bg-white shrink-0"
+              />
+            ) : (
+              <div className="w-10 h-10 rounded-full border-2 border-[#D9A441] bg-[#285C91] flex items-center justify-center font-bold text-xs shrink-0">
+                {schoolName.slice(0, 2).toUpperCase()}
+              </div>
             )}
-            <div className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-[#D9A441]/20 text-[#F6D78F] text-[9px] font-bold uppercase tracking-wider">
-              <ShieldCheck size={10} />
-              <span>Student Identity Card</span>
+            <div className="text-left min-w-0">
+              <div className="font-extrabold text-[13px] leading-tight uppercase tracking-wide">
+                {schoolName}
+              </div>
+              {schoolAddress && (
+                <div className="text-[10px] text-white/80 truncate mt-0.5">{schoolAddress}</div>
+              )}
             </div>
+          </div>
+          <div className="mt-2 inline-block px-3 py-0.5 rounded-full bg-[#D9A441] text-[#0f2645] text-[10px] font-extrabold uppercase tracking-widest">
+            Student Identity Card
           </div>
         </div>
 
-        {/* Body: Passport Photo & Details */}
-        <div className="p-5 flex items-center gap-4">
-          <div className="w-20 h-24 rounded-2xl overflow-hidden border-2 border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
+        {/* Center Passport Photo */}
+        <div className="px-5 pt-4 pb-2 flex flex-col items-center">
+          <div className="w-24 h-28 rounded-xl overflow-hidden border-2 border-[#173B67]/30 bg-slate-100 flex items-center justify-center shadow-xs">
             {photoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -76,61 +84,53 @@ export default function StudentIdCard({
                 className="w-full h-full object-cover"
               />
             ) : (
-              <span className="text-lg font-extrabold text-slate-500 dark:text-slate-300">
-                {initials}
-              </span>
+              <span className="text-xl font-extrabold text-[#173B67]/60">{initials}</span>
             )}
           </div>
-
-          <div className="min-w-0 flex-1 space-y-1.5 text-xs">
-            <div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-                Student Name
-              </div>
-              <div className="font-bold text-sm text-slate-900 dark:text-white truncate">
-                {studentName}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <div>
-                <div className="text-[10px] text-slate-400">Student ID</div>
-                <div className="font-mono font-bold text-slate-800 dark:text-slate-200 truncate">
-                  {studentIdCode}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] text-slate-400">Class</div>
-                <div className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                  {classNameLabel}
-                  {section ? ` (${section})` : ""}
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <div className="text-[10px] text-slate-400">Session</div>
-                <div className="font-semibold text-slate-800 dark:text-slate-200">
-                  {sessionLabel}
-                </div>
-              </div>
-              {guardianPhone && (
-                <div>
-                  <div className="text-[10px] text-slate-400">Emergency</div>
-                  <div className="font-mono font-semibold text-slate-800 dark:text-slate-200 truncate">
-                    {guardianPhone}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+          <h3 className="mt-2.5 text-base font-extrabold text-[#173B67] text-center leading-tight">
+            {studentName}
+          </h3>
+          <p className="text-[11px] font-semibold text-slate-500">
+            {classNameLabel}
+            {section ? ` · Section ${section}` : ""}
+            {rollNumber ? ` · Roll ${rollNumber}` : ""}
+          </p>
         </div>
 
-        {/* Footer Strip */}
-        <div className="px-5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200/80 dark:border-white/10 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
-          <span>Verified Digital ID</span>
-          <span className="font-mono">ID #{studentIdCode}</span>
+        {/* Structured Details Table */}
+        <div className="px-5 py-3 text-[11px] space-y-1.5 border-t border-slate-100">
+          <div className="flex justify-between">
+            <span className="text-slate-500 font-medium">Student ID</span>
+            <span className="font-mono font-bold text-slate-900">{studentIdCode}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500 font-medium">Academic Session</span>
+            <span className="font-semibold text-slate-900">{sessionLabel}</span>
+          </div>
+          {bloodGroup && (
+            <div className="flex justify-between">
+              <span className="text-slate-500 font-medium">Blood Group</span>
+              <span className="font-bold text-rose-700">{bloodGroup}</span>
+            </div>
+          )}
+          {guardianPhone && (
+            <div className="flex justify-between">
+              <span className="text-slate-500 font-medium">Guardian Contact</span>
+              <span className="font-mono font-semibold text-slate-900">{guardianPhone}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Footer Signature Strip */}
+        <div className="px-5 py-3 bg-[#FAF9F5] border-t border-slate-200 flex items-end justify-between text-[10px] text-slate-500">
+          <div>
+            <div className="font-semibold text-slate-700">Valid: {sessionLabel}</div>
+            <div className="text-[9px]">If found, please return to school office.</div>
+          </div>
+          <div className="text-right">
+            <div className="w-20 border-b border-slate-400 mb-1" />
+            <span className="font-semibold text-slate-700">Principal</span>
+          </div>
         </div>
       </div>
 
@@ -138,9 +138,9 @@ export default function StudentIdCard({
         <button
           type="button"
           onClick={() => window.print()}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 print:hidden"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#173B67] hover:bg-[#285C91] text-white text-xs font-semibold shadow-xs transition-colors print:hidden"
         >
-          <Printer size={13} />
+          <Printer size={14} />
           <span>Print Student ID Card</span>
         </button>
       )}

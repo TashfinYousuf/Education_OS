@@ -166,7 +166,8 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
     let cancelled = false;
     async function loadOptions() {
       try {
-        const response = await fetch(resolveApiUrl("/api/v1/public/site/admissions/options"), {
+        const qs = site.slug ? `?slug=${encodeURIComponent(site.slug)}` : "";
+        const response = await fetch(resolveApiUrl(`/api/v1/public/site/admissions/options${qs}`), {
           method: "GET",
           cache: "no-store",
           headers: { Accept: "application/json" },
@@ -205,6 +206,7 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
       class_name: form.class_name,
       medium: form.medium,
       channel: "ONLINE",
+      ...(site.slug ? { slug: site.slug } : {}),
     });
     fetch(resolveApiUrl(`/api/v1/public/site/admissions/quote?${qs.toString()}`), {
       method: "GET",
