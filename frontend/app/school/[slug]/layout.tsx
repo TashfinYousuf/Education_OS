@@ -74,6 +74,16 @@ export async function generateMetadata({
     configuredOgImage ||
     (canonicalDomain ? new URL("/opengraph-image", `https://${canonicalDomain}`).toString() : undefined);
   const logoSrc = resolvePublicMediaUrl(brand.logo_url, site.slug, previewToken);
+  const faviconSrc = resolvePublicMediaUrl(
+    (brand as Record<string, string | undefined>).favicon_url || brand.logo_url,
+    site.slug,
+    previewToken
+  );
+  const appleIconSrc = resolvePublicMediaUrl(
+    (brand as Record<string, string | undefined>).apple_touch_icon_url || brand.logo_url,
+    site.slug,
+    previewToken
+  );
 
   return {
     title,
@@ -82,9 +92,12 @@ export async function generateMetadata({
     manifest: "/manifest.json",
     // Never inherit EducationOS icons on a tenant site; /favicon.ico resolves from this host.
     icons: {
-      icon: [{ url: logoSrc || "/favicon.ico", sizes: "any" }],
-      shortcut: [{ url: logoSrc || "/favicon.ico", sizes: "any" }],
-      apple: [{ url: logoSrc || "/favicon.ico", sizes: "any" }],
+      icon: [
+        { url: faviconSrc || "/favicon.ico", sizes: "32x32", type: "image/png" },
+        ...(logoSrc && logoSrc !== faviconSrc ? [{ url: logoSrc, sizes: "512x512", type: "image/png" }] : []),
+      ],
+      shortcut: [{ url: faviconSrc || "/favicon.ico", type: "image/png" }],
+      apple: [{ url: appleIconSrc || logoSrc || "/favicon.ico", sizes: "180x180", type: "image/png" }],
     },
     appleWebApp: {
       capable: true,

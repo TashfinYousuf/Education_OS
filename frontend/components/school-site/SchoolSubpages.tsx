@@ -38,6 +38,7 @@ import {
   type PublicTeacherProfile,
 } from "@/lib/website-api";
 import { useSchoolSiteContext } from "@/components/school-site/SchoolSiteContext";
+import AdmissionFeeCalculator from "@/components/school-site/AdmissionFeeCalculator";
 
 function isApprovedPublicCopy(text?: string | null): boolean {
   const s = (text || "").trim();
@@ -521,6 +522,9 @@ export function SchoolAdmissionsView({ site }: { site: PublicSiteBootstrap }) {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
+      {/* Live Admission & Session Fee Calculator (above poster so guardians calculate first) */}
+      <AdmissionFeeCalculator site={site} />
+
       {/* Official Admission Poster & Eye-Catching Online Application Banner */}
       {(brand as unknown as Record<string, string | null | undefined>).admission_poster_url && (
         <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-5 sm:p-6 shadow-sm grid lg:grid-cols-5 gap-6 items-center">

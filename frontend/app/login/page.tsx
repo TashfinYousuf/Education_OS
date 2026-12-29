@@ -379,11 +379,16 @@ function UnifiedAuthForm() {
         
         {/* Header */}
         <div className="text-center space-y-2">
-          <Link href="/" className="inline-flex items-center gap-2 mb-2 group">
-            <div className="w-8 h-8 bg-blue-600 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-500/30 group-hover:scale-105 transition-transform">
-              <School size={20} />
-            </div>
-            <span className="font-bold text-lg text-gray-900 dark:text-white">Education OS</span>
+          <Link href="/" className="inline-flex items-center gap-2.5 mb-2 group">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={domainBranding?.logo_url || "/icons/educationos-logo.png"}
+              alt={domainBranding?.school_name || "EducationOS"}
+              className="w-9 h-9 rounded-xl object-cover shadow-md ring-1 ring-black/5 dark:ring-white/10 group-hover:scale-105 transition-transform"
+            />
+            <span className="font-bold text-lg text-gray-900 dark:text-white">
+              {domainBranding?.school_name ? domainBranding.school_name : "EducationOS"}
+            </span>
           </Link>
           {/* <h1 className="text-xl font-bold tracking-tight text-gray-900 dark:text-white">
             {language === "EN" ? "Welcome Back" : "স্বাগতম"}

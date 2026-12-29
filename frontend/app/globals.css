@@ -377,17 +377,21 @@ html:not(.dark) .eos-public-surface button.bg-gradient-to-r {
   color: #ffffff !important;
 }
 
-/* Tenant institutional websites Dark Mode (overrides inline CSS vars with !important) */
+/* Tenant institutional websites Dark Mode (keeps --site-navy DARK for bars/buttons/active pills) */
 html.dark .school-site-surface {
   background-color: #0b1220 !important;
   color: #f8fafc !important;
-  --site-navy: #f8fafc !important;
-  --site-royal: #93c5fd !important;
+  --site-navy: #0f2744 !important;
+  --site-royal: #60a5fa !important;
   --site-ivory: #152036 !important;
   --site-soft-blue: #1a2742 !important;
   --site-text: #f8fafc !important;
   --site-muted: #cbd5e1 !important;
   --site-border: #263554 !important;
+}
+html.dark .school-site-surface > div:first-of-type {
+  background-color: #09182e !important;
+  color: #f1f5f9 !important;
 }
 html.dark .school-site-surface main,
 html.dark .school-site-surface section {
@@ -420,6 +424,17 @@ html.dark .school-site-surface .bg-slate-50,
 html.dark .school-site-surface .bg-slate-100 {
   background-color: #152036 !important;
   color: #f8fafc !important;
+}
+html.dark .school-site-surface a.bg-white,
+html.dark .school-site-surface button.bg-white {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+  border: 1px solid #334155 !important;
+}
+html.dark .school-site-surface a.bg-white:hover,
+html.dark .school-site-surface button.bg-white:hover {
+  background-color: #334155 !important;
+  color: #ffffff !important;
 }
 html.dark .school-site-surface h1,
 html.dark .school-site-surface h2,

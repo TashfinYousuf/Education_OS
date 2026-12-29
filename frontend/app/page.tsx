@@ -348,7 +348,7 @@ export default function HomePage() {
               </ul>
             </div>
 
-            <div className="p-7 rounded-3xl bg-gradient-to-b from-indigo-950/50 to-slate-900 border border-indigo-500/40 space-y-4">
+            <div className="p-7 rounded-3xl bg-slate-900/70 border border-slate-800 space-y-4">
               <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-400">
                 <Layers size={15} />
                 <span>Unified Workspace</span>

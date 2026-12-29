@@ -159,9 +159,12 @@ function SchoolPortalContent() {
       <header className="border-b border-gray-200 dark:border-white/10 bg-white/80 dark:bg-[#0b0b0e]/80 backdrop-blur-md sticky top-0 z-20">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-blue-500/20">
-              <School size={20} />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={branding.logo_url || "/icons/educationos-logo.png"}
+              alt={schoolName}
+              className="w-10 h-10 rounded-xl object-cover shrink-0 shadow-md ring-1 ring-black/5 dark:ring-white/10"
+            />
             <div className="min-w-0">
               <h1 className="font-bold text-sm sm:text-base text-gray-900 dark:text-white truncate">
                 {schoolName}

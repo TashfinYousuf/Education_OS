@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, Loader2, ShieldCheck } from "lucide-react";
 import { useLanguage } from "@/components/providers";
 import { resolveApiUrl } from "@/lib/api-client";
@@ -130,6 +130,7 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
   const { language } = useLanguage();
   const isBn = language === "BN";
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { href } = useSchoolSiteContext(site.slug);
   const brand = site.brand_identity || {};
   const schoolName = (isBn && brand.school_name_bn) || brand.school_name || "School";
@@ -179,10 +180,21 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
         setSessions(available);
         setApplicationEnabled(Boolean(data?.application_enabled));
         if (available.length) {
+          const qpSession = searchParams.get("session");
+          const qpClass = searchParams.get("class");
+          const qpMedium = searchParams.get("medium");
+          const matchedSession = available.find((s) => s.id === qpSession) || available[0];
+          const matchedClass =
+            qpClass && matchedSession.classes.includes(qpClass)
+              ? qpClass
+              : matchedSession.classes[0] || "";
+          const matchedMedium =
+            qpMedium === "English" || qpMedium === "Bangla" ? qpMedium : "Bangla";
           setForm((current) => ({
             ...current,
-            session_id: available[0].id,
-            class_name: available[0].classes[0] || "",
+            session_id: matchedSession.id,
+            class_name: matchedClass,
+            medium: matchedMedium,
           }));
         }
       } catch (err) {
