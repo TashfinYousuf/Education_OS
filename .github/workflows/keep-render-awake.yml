@@ -1,0 +1,45 @@
+name: Keep EducationOS Render API Warm
+
+on:
+  schedule:
+    # Keep the Render Free web service below its 15-minute idle spin-down window.
+    # This consumes nearly the full 750-hour monthly free-instance allowance.
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: educationos-render-keepalive
+  cancel-in-progress: false
+
+jobs:
+  keep-render-awake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wake and verify backend liveness
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="https://educationos-backend.onrender.com"
+
+          echo "Checking lightweight liveness endpoint..."
+          curl --fail --silent --show-error \
+            --connect-timeout 10 --max-time 20 \
+            --retry 6 --retry-all-errors --retry-delay 10 --retry-max-time 180 \
+            "$BASE/livez" >/dev/null
+
+          echo "Checking the public Kids Shine domain-resolution path..."
+          BODY="$(curl --fail --silent --show-error \
+            --connect-timeout 10 --max-time 20 \
+            --retry 6 --retry-all-errors --retry-delay 10 --retry-max-time 180 \
+            "$BASE/api/v1/domains/resolve?hostname=kidsshinebd.com")"
+
+          if ! grep -Eq '"found"[[:space:]]*:[[:space:]]*true' <<<"$BODY"; then
+            echo "::error::Backend is reachable, but kidsshinebd.com is not resolving to a verified tenant."
+            exit 1
+          fi
+
+          echo "Render backend is awake and Kids Shine hostname resolution is healthy."
