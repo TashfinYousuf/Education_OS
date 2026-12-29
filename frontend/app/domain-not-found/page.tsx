@@ -13,10 +13,13 @@ export const metadata: Metadata = {
 export default async function DomainNotFoundPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ reason?: string }>;
+  searchParams?: Promise<{ reason?: string; ref?: string }>;
 }) {
   const params = searchParams ? await searchParams : undefined;
   const isUnavailable = params?.reason === "unavailable";
+  const isRevoked = params?.reason === "revoked";
+  const correlationRef =
+    params?.ref && /^dom-[a-z0-9-]+$/i.test(params.ref) ? params.ref : null;
 
   return (
     <main className="min-h-screen bg-[#f8f9fa] dark:bg-[#050505] text-gray-900 dark:text-gray-100 flex items-center justify-center p-4 font-sans">
@@ -30,18 +33,31 @@ export default async function DomainNotFoundPage({
             <ShieldAlert size={12} />
             <span>
               {isUnavailable
-                ? "HTTP 503 \u2022 Temporarily Unavailable"
-                : "HTTP 404 \u2022 Unverified or Unknown Hostname"}
+                ? "HTTP 503 \u2022 Temporary Service Interruption"
+                : isRevoked
+                  ? "HTTP 404 \u2022 Domain Verification Required"
+                  : "HTTP 404 \u2022 Unverified or Unknown Hostname"}
             </span>
           </div>
           <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-            {isUnavailable ? "Institution Portal Starting Up" : "Institution Portal Not Found"}
+            {isUnavailable
+              ? "Service Temporarily Unavailable"
+              : isRevoked
+                ? "Domain Connection Suspended"
+                : "Institution Website Not Found"}
           </h1>
           <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-400">
             {isUnavailable
-              ? "The domain verification service is temporarily busy or waking up. Please refresh this page in a few seconds."
-              : "This web address is either not registered to an active institution on EducationOS or its DNS domain verification is still pending."}
+              ? "We are briefly unable to load this institution's website configuration. Please try again in a moment."
+              : isRevoked
+                ? "This domain is no longer actively linked to a verified institution. If you are the site administrator, re-verify ownership in your dashboard."
+                : "This web address is either not registered to an active institution or its DNS domain verification is still pending."}
           </p>
+          {isUnavailable && correlationRef && (
+            <p className="text-[11px] font-mono text-gray-500 dark:text-gray-400 pt-1">
+              Reference: {correlationRef}
+            </p>
+          )}
         </div>
 
         {!isUnavailable && (

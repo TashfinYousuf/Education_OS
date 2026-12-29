@@ -1,0 +1,12 @@
+name = "educationos-tenant-edge"
+main = "worker.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+ORIGIN_FRONTEND_URL = "https://educationosbd.com"
+ORIGIN_BACKEND_URL = "https://educationos-backend.onrender.com"
+
+# Bind the production KV namespace after creating it via Cloudflare dashboard / wrangler:
+# [[kv_namespaces]]
+# binding = "TENANT_DOMAINS"
+# id = "<CLOUDFLARE_KV_NAMESPACE_ID>"

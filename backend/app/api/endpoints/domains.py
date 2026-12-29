@@ -26,6 +26,10 @@ from app.services.domain_service import (
     set_primary_domain,
     verify_domain_ownership,
 )
+from app.services.edge_domain_registry import (
+    revoke_domain_in_edge,
+    sync_verified_domain_to_edge,
+)
 
 router = APIRouter()
 
@@ -290,6 +294,8 @@ def verify_custom_domain_endpoint(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(err))
 
     row = res["domain"]
+    if res["verified"]:
+        sync_verified_domain_to_edge(db, row.domain)
     return {
         "verified": res["verified"],
         "routing_ready": res["routing_ready"],
@@ -334,6 +340,7 @@ def set_primary_domain_endpoint(
     except ValueError as err:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err))
 
+    sync_verified_domain_to_edge(db, row.domain)
     return {"message": f"{row.domain} is now your primary canonical domain.", "domain": _serialize_domain(row)}
 
 
@@ -354,4 +361,5 @@ def remove_custom_domain_endpoint(
     except ValueError as err:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err))
 
+    revoke_domain_in_edge(deleted)
     return {"message": f"Domain {deleted} removed.", "deleted_domain": deleted}

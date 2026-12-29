@@ -4,10 +4,22 @@ import {
   PUBLIC_SCHOOL_PATHS,
   evaluateDomainRoutingDecision,
   extractPlatformSubdomainSlug,
+  extractTrustedRequestHostname,
   isPlatformControlHost,
-  normalizeRequestHostname,
   resolvePublicDomain,
 } from "@/lib/tenant-domain";
+
+const INTERNAL_HEADER_PREFIX = "x-educationos-";
+
+function createSanitizedHeaders(inbound: Headers): Headers {
+  const clean = new Headers(inbound);
+  for (const key of Array.from(clean.keys())) {
+    if (key.toLowerCase().startsWith(INTERNAL_HEADER_PREFIX)) {
+      clean.delete(key);
+    }
+  }
+  return clean;
+}
 
 const SKIP_PREFIXES = [
   "/_next",
@@ -34,11 +46,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const rawHost =
-    request.headers.get("x-forwarded-host") ||
-    request.headers.get("host") ||
-    request.nextUrl.hostname;
-  const hostname = normalizeRequestHostname(rawHost);
+  const hostname = extractTrustedRequestHostname(
+    request.headers.get("host"),
+    request.headers.get("x-forwarded-host"),
+    request.nextUrl.hostname
+  );
 
   const previewToken = request.nextUrl.searchParams.get("preview_token");
 
@@ -52,7 +64,7 @@ export async function proxy(request: NextRequest) {
 
   // Platform root / control hostnames (www.educationosbd.com, educationosbd.com, *.vercel.app, localhost)
   if (!hostname || isPlatformControlHost(hostname)) {
-    const reqHeaders = new Headers(request.headers);
+    const reqHeaders = createSanitizedHeaders(request.headers);
     const schoolPathMatch = pathname.match(/^\/school\/[^/]+(\/.*)?$/);
     if (schoolPathMatch) {
       reqHeaders.set("x-educationos-pathname", schoolPathMatch[1] || "/");
@@ -60,29 +72,32 @@ export async function proxy(request: NextRequest) {
     if (previewToken) {
       reqHeaders.set("x-educationos-preview-token", previewToken);
     }
-    const res =
-      schoolPathMatch || previewToken
-        ? NextResponse.next({ request: { headers: reqHeaders } })
-        : NextResponse.next();
+    const res = NextResponse.next({ request: { headers: reqHeaders } });
     if (isSensitiveControlPath) {
       res.headers.set("Cache-Control", "private, no-store, max-age=0");
     }
     return res;
   }
 
-  const lookup = await resolvePublicDomain(hostname, 6000);
+  const lookup = await resolvePublicDomain(hostname, 4000);
 
-  // Unknown or unverified custom domain / unknown *.educationosbd.com subdomain -> safe 404
-  if (lookup.status === 404 || (lookup.ok && !lookup.data?.found)) {
+  // Unknown, unverified, or explicitly revoked hostname -> fail closed with 404
+  if (lookup.status === 404 || lookup.status === 400 || (lookup.ok && !lookup.data?.found)) {
     const notFoundUrl = request.nextUrl.clone();
     notFoundUrl.pathname = "/domain-not-found";
+    if (lookup.reason === "revoked") {
+      notFoundUrl.searchParams.set("reason", "revoked");
+    }
     const res = NextResponse.rewrite(notFoundUrl, { status: 404 });
     res.headers.set("Cache-Control", "no-store");
     res.headers.set("Vary", "Host, X-Forwarded-Host");
+    if (lookup.correlationId) {
+      res.headers.set("X-EducationOS-Correlation-Id", lookup.correlationId);
+    }
     return res;
   }
 
-  // Backend temporarily waking from idle: preserve platform subdomain routing without exposing SaaS root / false 404
+  // Backend temporarily unreachable with NO trusted edge/L1 mapping
   if (!lookup.ok || !lookup.data) {
     const fallbackSlug = extractPlatformSubdomainSlug(hostname);
     if (
@@ -92,7 +107,7 @@ export async function proxy(request: NextRequest) {
         pathname === "/robots.txt" ||
         pathname === "/manifest.json")
     ) {
-      const fallbackHeaders = new Headers(request.headers);
+      const fallbackHeaders = createSanitizedHeaders(request.headers);
       fallbackHeaders.set("x-educationos-website-slug", fallbackSlug);
       fallbackHeaders.set("x-educationos-hostname", hostname);
       fallbackHeaders.set("x-educationos-canonical-host", hostname);
@@ -103,17 +118,26 @@ export async function proxy(request: NextRequest) {
       siteUrl.pathname = pathname === "/" ? `/school/${fallbackSlug}` : `/school/${fallbackSlug}${pathname}`;
       const res = NextResponse.rewrite(siteUrl, { request: { headers: fallbackHeaders } });
       res.headers.set("Vary", "Host, X-Forwarded-Host");
+      if (lookup.correlationId) {
+        res.headers.set("X-EducationOS-Correlation-Id", lookup.correlationId);
+      }
       return res;
     }
-    // Fail closed for custom domains: never fall through to the EducationOS platform
-    // homepage or platform manifest when tenant resolution is unavailable.
+    // Fail closed for uncached custom domains: never fall through to EducationOS platform
+    // homepage or another tenant when resolution is unavailable.
     const unavailableUrl = request.nextUrl.clone();
     unavailableUrl.pathname = "/domain-not-found";
     unavailableUrl.searchParams.set("reason", "unavailable");
+    if (lookup.correlationId) {
+      unavailableUrl.searchParams.set("ref", lookup.correlationId);
+    }
     const unavailable = NextResponse.rewrite(unavailableUrl, { status: 503 });
     unavailable.headers.set("Cache-Control", "private, no-store, max-age=0");
     unavailable.headers.set("Vary", "Host, X-Forwarded-Host");
-    unavailable.headers.set("Retry-After", "30");
+    unavailable.headers.set("Retry-After", "15");
+    if (lookup.correlationId) {
+      unavailable.headers.set("X-EducationOS-Correlation-Id", lookup.correlationId);
+    }
     return unavailable;
   }
 
@@ -127,11 +151,14 @@ export async function proxy(request: NextRequest) {
   );
 
   if (decision.action === "redirect" && decision.targetUrl) {
-    return NextResponse.redirect(new URL(decision.targetUrl), decision.statusCode || 308);
+    const redir = NextResponse.redirect(new URL(decision.targetUrl), decision.statusCode || 308);
+    if (lookup.source) redir.headers.set("X-EducationOS-Resolution", lookup.source);
+    return redir;
   }
 
-  // Forward verified public branding & canonical SEO metadata via request headers (never used for auth!)
-  const requestHeaders = new Headers(request.headers);
+  // Strip untrusted inbound x-educationos-* headers before setting authoritative public metadata
+  // (never used for private API authentication/authorization!).
+  const requestHeaders = createSanitizedHeaders(request.headers);
   if (resolved.tenant_id) requestHeaders.set("x-educationos-tenant-id", resolved.tenant_id);
   if (resolved.school_name) requestHeaders.set("x-educationos-school-name", resolved.school_name);
   if (resolved.website_slug) requestHeaders.set("x-educationos-website-slug", resolved.website_slug);
@@ -156,6 +183,8 @@ export async function proxy(request: NextRequest) {
     const res = NextResponse.rewrite(siteUrl, { request: { headers: requestHeaders } });
     res.headers.set("Vary", "Host, X-Forwarded-Host");
     res.headers.set("Link", `<https://${decision.canonicalHost}${pathname}>; rel="canonical"`);
+    if (lookup.source) res.headers.set("X-EducationOS-Resolution", lookup.source);
+    if (lookup.correlationId) res.headers.set("X-EducationOS-Correlation-Id", lookup.correlationId);
     if (previewToken) {
       res.headers.set("Cache-Control", "private, no-store, max-age=0");
       res.headers.set("X-Robots-Tag", "noindex, nofollow");
