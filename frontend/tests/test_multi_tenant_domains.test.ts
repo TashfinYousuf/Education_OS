@@ -365,7 +365,8 @@ describe("Multi-Tenant Domain Resolution & Env Consolidation", () => {
     assert.ok(proxySrc.includes('unavailableUrl.searchParams.set("reason", "unavailable")'));
     const notFoundSrc = fs.readFileSync(path.join(frontendRoot, "app/domain-not-found/page.tsx"), "utf-8");
     assert.ok(notFoundSrc.includes("HTTP 503"));
-    assert.ok(notFoundSrc.includes("Institution Portal Starting Up"));
+    assert.ok(notFoundSrc.includes("Service Temporarily Unavailable"));
+    assert.ok(notFoundSrc.includes("Reference:"));
   });
 });
 

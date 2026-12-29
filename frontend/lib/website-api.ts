@@ -1,5 +1,6 @@
 // frontend/lib/website-api.ts
 import { resolveApiUrl } from "./api-client.ts";
+import { encodeSiteSnapshotKey, readEdgeConfigItem } from "./tenant-domain.ts";
 
 export interface PublicNoticeItem {
   id: string;
@@ -457,15 +458,67 @@ export async function fetchPublicBootstrapForMetadata(
   }
 }
 
+const BOOTSTRAP_L1_FRESH_MS = 60_000;
+const BOOTSTRAP_L1_STALE_MS = 30 * 60_000;
+const BOOTSTRAP_L1_MAX = 100;
+const bootstrapL1Cache = new Map<string, { data: PublicSiteBootstrap; fetchedAt: number }>();
+
+export function clearBootstrapSnapshotCache(): void {
+  bootstrapL1Cache.clear();
+}
+
 export async function fetchPublicBootstrap(
   slug: string,
   previewToken?: string | null
 ): Promise<PublicSiteBootstrap | null> {
+  const cleanSlug = String(slug || "").trim().toLowerCase();
+  const cached = !previewToken ? bootstrapL1Cache.get(cleanSlug) : undefined;
+  if (cached && Date.now() - cached.fetchedAt < BOOTSTRAP_L1_FRESH_MS) {
+    return cached.data;
+  }
+
   const params = new URLSearchParams({ slug });
   if (previewToken) params.set("preview_token", previewToken);
-  return fetchPublicJson<PublicSiteBootstrap>(
-    `/api/v1/public/site/bootstrap?${params.toString()}`
-  );
+  try {
+    const live = await fetchPublicJson<PublicSiteBootstrap>(
+      `/api/v1/public/site/bootstrap?${params.toString()}`
+    );
+    if (!previewToken) {
+      if (live && live.slug?.toLowerCase() === cleanSlug) {
+        if (bootstrapL1Cache.size >= BOOTSTRAP_L1_MAX) {
+          const oldest = bootstrapL1Cache.keys().next().value;
+          if (oldest) bootstrapL1Cache.delete(oldest);
+        }
+        bootstrapL1Cache.set(cleanSlug, { data: live, fetchedAt: Date.now() });
+      } else if (live === null) {
+        bootstrapL1Cache.delete(cleanSlug);
+      }
+    }
+    return live;
+  } catch (err) {
+    if (
+      !previewToken &&
+      err instanceof PublicSiteFetchError &&
+      err.status >= 500
+    ) {
+      if (cached && Date.now() - cached.fetchedAt < BOOTSTRAP_L1_STALE_MS) {
+        return cached.data;
+      }
+      const edgeKey = encodeSiteSnapshotKey(cleanSlug);
+      if (edgeKey && process.env.EDGE_CONFIG) {
+        const snap = await readEdgeConfigItem<PublicSiteBootstrap>(edgeKey);
+        if (
+          snap.found &&
+          snap.value &&
+          !snap.value.is_preview &&
+          snap.value.slug?.toLowerCase() === cleanSlug
+        ) {
+          return snap.value;
+        }
+      }
+    }
+    throw err;
+  }
 }
 
 export async function fetchPublicNotices(
