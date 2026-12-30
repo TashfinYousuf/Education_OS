@@ -27,9 +27,6 @@ export const metadata: Metadata = {
     "AcademyOS",
   ],
   manifest: "/manifest.json",
-  alternates: {
-    canonical: "https://educationosbd.com",
-  },
   openGraph: {
     type: "website",
     url: "https://educationosbd.com",

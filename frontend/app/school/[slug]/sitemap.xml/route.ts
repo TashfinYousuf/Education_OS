@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-import { PUBLIC_SCHOOL_PATHS, normalizeRequestHostname } from "@/lib/tenant-domain";
+import { INDEXABLE_SCHOOL_SITEMAP_PATHS, normalizeRequestHostname } from "@/lib/tenant-domain";
 import { fetchPublicBootstrapForMetadata } from "@/lib/website-api";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +40,7 @@ export async function GET(
     : `/school/${site.slug}`;
 
   const lastMod = site.published_at || new Date().toISOString();
-  const paths = Array.from(PUBLIC_SCHOOL_PATHS);
+  const paths = Array.from(INDEXABLE_SCHOOL_SITEMAP_PATHS);
   const urlNodes = paths
     .map((p) => {
       const loc = p === "/" ? baseUrl : `${baseUrl}${p}`;

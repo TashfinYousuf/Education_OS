@@ -171,6 +171,28 @@ export const PUBLIC_SCHOOL_PATHS = new Set<string>([
   "/opengraph-image",
 ]);
 
+export const INDEXABLE_SCHOOL_SITEMAP_PATHS = new Set<string>([
+  "/",
+  "/about",
+  "/mission-vision",
+  "/principal-message",
+  "/administration",
+  "/academics",
+  "/programs",
+  "/fee-structure",
+  "/class-routine",
+  "/exam-schedule",
+  "/marks-distribution",
+  "/events",
+  "/admissions",
+  "/notices",
+  "/gallery",
+  "/teachers",
+  "/contact",
+  "/privacy",
+  "/terms",
+]);
+
 export interface DomainStatusInput {
   domain: string;
   verification_status: string;
@@ -220,7 +242,7 @@ export function deriveCustomDomainUiStatus(customDomains: DomainStatusInput[]): 
 }
 
 export interface DomainRoutingDecision {
-  action: "redirect" | "rewrite_site" | "rewrite_portal" | "redirect_admin_login" | "next";
+  action: "redirect" | "rewrite_site" | "rewrite_portal" | "redirect_admin_login" | "not_found" | "next";
   statusCode?: number;
   targetUrl?: string;
   rewritePath?: string;
@@ -338,6 +360,18 @@ export function evaluateDomainRoutingDecision(
       rewritePath: "/portal",
       canonicalHost: effectiveCanonical,
       preventIndexing,
+    };
+  }
+
+  // Strict tenant route isolation: block platform-only paths (/pricing, /features,
+  // /login, /onboard, /dashboard, /help, /security, /solutions, etc.) on tenant hosts
+  // with a tenant-scoped HTTP 404 so EducationOS SaaS pages never leak onto school domains.
+  if (!resolved.is_platform_host) {
+    return {
+      action: "not_found",
+      statusCode: 404,
+      canonicalHost: effectiveCanonical,
+      preventIndexing: true,
     };
   }
 
