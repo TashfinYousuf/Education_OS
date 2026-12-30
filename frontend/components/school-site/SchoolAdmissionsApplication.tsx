@@ -170,7 +170,7 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
         const qs = site.slug ? `?slug=${encodeURIComponent(site.slug)}` : "";
         const response = await fetch(resolveApiUrl(`/api/v1/public/site/admissions/options${qs}`), {
           method: "GET",
-          cache: "no-store",
+          cache: "default",
           headers: { Accept: "application/json" },
         });
         const data = await response.json().catch(() => null);
@@ -222,7 +222,7 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
     });
     fetch(resolveApiUrl(`/api/v1/public/site/admissions/quote?${qs.toString()}`), {
       method: "GET",
-      cache: "no-store",
+      cache: "default",
       headers: { Accept: "application/json" },
     })
       .then((res) => (res.ok ? res.json() : null))
