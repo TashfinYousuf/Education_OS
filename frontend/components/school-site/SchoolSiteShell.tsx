@@ -87,7 +87,7 @@ export default function SchoolSiteShell({
   const schoolName = (isBn && brand.school_name_bn) || brand.school_name || "Institutional Website";
   const mapLinkHref =
     site.slug === "kidsshine"
-      ? "https://www.google.com/maps/dir/?api=1&destination=23.4589905%2C91.1786901"
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("Nazrul Avenue, Kandirpar, Cumilla, Bangladesh")}`
       : sanitizeSafeHttpUrl(brand.map_link) ||
         (brand.google_place_id
           ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(schoolName)}&destination_place_id=${encodeURIComponent(String(brand.google_place_id))}`
@@ -268,11 +268,17 @@ export default function SchoolSiteShell({
                     <span>{brand.email}</span>
                   </a>
                 )}
-                {(brand.address || brand.address_bn) && (
-                  <span className="hidden lg:inline-flex items-center gap-1.5 text-[#FAF9F5]/75">
+                {(brand.address || brand.address_bn || site.slug === "kidsshine") && (
+                  <a
+                    href={mapLinkHref || undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Open school location in Google Maps"
+                    className="hidden lg:inline-flex items-center gap-1.5 text-[#FAF9F5]/75 hover:text-[#D9A441] transition-colors"
+                  >
                     <MapPin size={13} className="text-[#D9A441]" />
-                    <span>{isBn && brand.address_bn ? brand.address_bn : brand.address}</span>
-                  </span>
+                    <span>{site.slug === "kidsshine" ? "Nazrul Avenue, Kandirpar, Cumilla, Bangladesh" : (isBn && brand.address_bn ? brand.address_bn : brand.address)}</span>
+                  </a>
                 )}
               </div>
 
