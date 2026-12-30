@@ -360,9 +360,11 @@ export function SchoolAdministrationView({
 export function SchoolProgramsView({
   site,
   academicsData,
+  degraded = false,
 }: {
   site: PublicSiteBootstrap;
   academicsData: PublicAcademicsData | null;
+  degraded?: boolean;
 }) {
   const { language } = useLanguage();
   const isBn = language === "BN";
@@ -371,7 +373,7 @@ export function SchoolProgramsView({
   const sec = academicsData?.academics_sections || site.academics_sections || {};
   const classPrograms: any[] = Array.isArray(sec.class_programs) ? sec.class_programs : [];
   const specialPrograms: any[] = Array.isArray(home.special_programs) ? home.special_programs : [];
-  const gradeLevels = academicsData?.grade_levels || [];
+  const gradeLevels = Array.isArray(academicsData?.grade_levels) ? academicsData.grade_levels : [];
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
@@ -385,12 +387,33 @@ export function SchoolProgramsView({
         <p className="text-sm sm:text-base text-[#173B67]/80 max-w-3xl leading-relaxed">
           {isBn ? sec.overview_bn || sec.overview_en : sec.overview_en}
         </p>
+        {degraded && (
+          <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 rounded-xl px-4 py-2.5 max-w-2xl">
+            {isBn
+              ? "লাইভ পাঠ্যবিষয় তালিকা সাময়িকভাবে লোড করা যায়নি। প্রকাশিত শ্রেণিভিত্তিক প্রোগ্রাম তথ্য নিচে প্রদর্শিত হচ্ছে।"
+              : "Live subject-level sync is temporarily unavailable. Published class program information is shown below."}
+          </p>
+        )}
       </div>
 
       <section className="space-y-5">
         <h2 className="text-2xl font-bold text-[#173B67]">
           {isBn ? "শ্রেণিসমূহ" : "Core Grade Programs"}
         </h2>
+        {classPrograms.length === 0 ? (
+          <div className="rounded-2xl border border-[#E5E9EF] bg-[#FAF9F5] p-8 text-center space-y-2">
+            <p className="text-sm font-semibold text-[#173B67]">
+              {isBn
+                ? "শ্রেণিভিত্তিক একাডেমিক প্রোগ্রাম তথ্য এখনো প্রকাশিত হয়নি।"
+                : "Class-wise academic program details have not been published yet."}
+            </p>
+            <p className="text-xs text-[#64748B]">
+              {isBn
+                ? "বিস্তারিত তথ্যের জন্য স্কুল অফিসে যোগাযোগ করুন অথবা ভর্তি পাতা দেখুন।"
+                : "Please contact the school office or visit our admissions page for current session details."}
+            </p>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {classPrograms.map((p, idx) => (
             <StaggerCard key={idx} index={idx}>
@@ -408,6 +431,7 @@ export function SchoolProgramsView({
             </StaggerCard>
           ))}
         </div>
+        )}
       </section>
 
       {specialPrograms.length > 0 && (
@@ -1113,7 +1137,7 @@ export function SchoolParentPortalView({ site }: { site: PublicSiteBootstrap }) 
           return (
             <Link
               key={card.tab}
-              href={`/login?tab=${card.tab}`}
+              href={`https://educationosbd.com/login?tab=${card.tab}`}
               onClick={() =>
                 trackSchoolConversion("portal_login_click", { surface: `parent_portal_${card.tab}` }, analyticsEnabled)
               }

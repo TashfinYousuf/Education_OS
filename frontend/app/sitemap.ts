@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://educationos.app";
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://educationosbd.com";
   const now = new Date();
 
   const publicRoutes = [
@@ -24,15 +24,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/legal/terms",
     "/legal/refund",
     "/legal/cancellation",
-    "/login",
-    "/onboard",
+    "/legal/payment",
   ];
 
   return publicRoutes.map((route) => ({
     url: `${baseUrl}${route}`,
     lastModified: now,
     changeFrequency: route === "" || route === "/pricing" ? "daily" : "weekly",
-    priority: route === "" ? 1.0 : route === "/pricing" || route === "/onboard" ? 0.9 : 0.7,
+    priority: route === "" ? 1.0 : route === "/pricing" || route === "/features" ? 0.9 : 0.7,
   }));
 }
 

@@ -116,9 +116,9 @@ export const SCHOOL_SUBPAGE_SEO: Record<
 
 export function normalizeSchoolSubpath(rawPathname: string | null | undefined): string {
   if (!rawPathname) return "/";
-  const clean = rawPathname.trim();
-  if (!clean || clean === "/") return "/";
-  return clean.startsWith("/") ? clean.replace(/\/+$/, "") || "/" : `/${clean}`;
+  const withoutQuery = rawPathname.split("?")[0].split("#")[0].trim();
+  if (!withoutQuery || withoutQuery === "/") return "/";
+  return withoutQuery.startsWith("/") ? withoutQuery.replace(/\/+$/, "") || "/" : `/${withoutQuery}`;
 }
 
 export async function generateSchoolSubpageMetadata(
@@ -171,14 +171,16 @@ export async function generateSchoolSubpageMetadata(
 
   return {
     ...built,
+    metadataBase: canonicalDomain ? new URL(`https://${canonicalDomain}`) : undefined,
     title: resolvedTitle,
     description: resolvedDesc,
     alternates: built.alternates || (pageUrl ? { canonical: pageUrl } : undefined),
-    robots: site?.is_preview
-      ? { index: false, follow: false }
-      : preventIndexing
-      ? { index: false, follow: true }
-      : { index: true, follow: true },
+    robots:
+      site?.is_preview || subpath === "/parent-portal"
+        ? { index: false, follow: false }
+        : preventIndexing
+        ? { index: false, follow: true }
+        : { index: true, follow: true },
     openGraph: {
       title: resolvedTitle,
       description: resolvedDesc,

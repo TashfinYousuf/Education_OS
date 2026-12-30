@@ -39,7 +39,15 @@ export default function PricingPage() {
       <PublicNavbar />
 
       <main className="pt-36 pb-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-24">
-        
+        <div className="text-center max-w-3xl mx-auto space-y-3">
+          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white">
+            Transparent, Capacity-Based Pricing for Schools &amp; Academies
+          </h1>
+          <p className="text-slate-400 text-sm sm:text-base">
+            Estimate monthly and annual EducationOS plans based on your active student count and required modules in Bangladesh.
+          </p>
+        </div>
+
         {/* Dynamic Pricing Engine Calculator (Primary Experience) */}
         <div>
           <DynamicPricingCalculator />
