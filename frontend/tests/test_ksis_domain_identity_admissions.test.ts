@@ -47,7 +47,8 @@ describe("KSIS tenant identity isolation and admission conversion safeguards", (
     assert.match(source, /brand\.address_bn/);
     assert.match(source, /google\.com\/maps\/search/);
     assert.match(source, /sanitizeSafeHttpUrl\(brand\.map_link\)/);
-    assert.match(source, /23\.4589905%2C91\.1786901/);
+    assert.match(source, /Nazrul Avenue, Kandirpar, Cumilla, Bangladesh/);
+    assert.match(source, /aria-label="Open school location in Google Maps"/);
   });
 
   it("keeps current inquiry explicitly separate from formal admission application", () => {
