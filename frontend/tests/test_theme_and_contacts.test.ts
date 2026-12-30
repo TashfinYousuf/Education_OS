@@ -13,6 +13,17 @@ function readRel(relPath: string): string {
 }
 
 describe("Public Theme Toggle & Contact Configuration Hygiene", () => {
+  it("uses the verified Kids Shine Google Maps place link across tenant navigation, contact, and structured data", () => {
+    const mapUrl = "https://maps.app.goo.gl/LvHxvrfjTSVLFvzd7?g_st=ac";
+    const shellSrc = readRel("components/school-site/SchoolSiteShell.tsx");
+    const contactSrc = readRel("components/school-site/SchoolSubpages.tsx");
+    const layoutSrc = readRel("app/school/[slug]/layout.tsx");
+
+    assert.ok(shellSrc.includes(mapUrl), "header/footer directions must use the verified school listing");
+    assert.ok(contactSrc.includes(mapUrl), "contact-page directions must use the verified school listing");
+    assert.ok(layoutSrc.includes(mapUrl), "School JSON-LD must publish the verified hasMap destination");
+    assert.ok(layoutSrc.includes("hasMap"));
+  });
   it("removes fake schoolos.app emails and placeholder phone numbers from public pages", () => {
     const pages = [
       "app/contact/page.tsx",
