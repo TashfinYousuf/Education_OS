@@ -222,7 +222,7 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
     });
     fetch(resolveApiUrl(`/api/v1/public/site/admissions/quote?${qs.toString()}`), {
       method: "GET",
-      cache: "no-store",
+      cache: "default",
       headers: { Accept: "application/json" },
     })
       .then((res) => (res.ok ? res.json() : null))
