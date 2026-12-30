@@ -1227,7 +1227,7 @@ export function SchoolContactView({ site }: { site: PublicSiteBootstrap }) {
   const configuredMapLink = sanitizeSafeHttpUrl(brand.map_link);
   const mapLink =
     site.slug === "kidsshine"
-      ? "https://www.google.com/maps/dir/?api=1&destination=23.4589905%2C91.1786901"
+      ? "https://maps.app.goo.gl/LvHxvrfjTSVLFvzd7?g_st=ac"
       : configuredMapLink ||
         (brand.google_place_id
           ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(schoolName)}&query_place_id=${encodeURIComponent(String(brand.google_place_id))}`
