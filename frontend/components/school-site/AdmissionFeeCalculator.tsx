@@ -108,7 +108,7 @@ export default function AdmissionFeeCalculator({ site }: { site: PublicSiteBoots
     });
     fetch(resolveApiUrl(`/api/v1/public/site/admissions/quote?${qs.toString()}`), {
       method: "GET",
-      cache: "no-store",
+      cache: "default",
       headers: { Accept: "application/json" },
     })
       .then((res) => (res.ok ? res.json() : null))
