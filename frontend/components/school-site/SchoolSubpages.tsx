@@ -522,9 +522,6 @@ export function SchoolAdmissionsView({ site }: { site: PublicSiteBootstrap }) {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
-      {/* Live Admission & Session Fee Calculator (above poster so guardians calculate first) */}
-      <AdmissionFeeCalculator site={site} />
-
       {/* Official Admission Poster & Eye-Catching Online Application Banner */}
       {(brand as unknown as Record<string, string | null | undefined>).admission_poster_url && (
         <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-5 sm:p-6 shadow-sm grid lg:grid-cols-5 gap-6 items-center">
@@ -549,13 +546,6 @@ export function SchoolAdmissionsView({ site }: { site: PublicSiteBootstrap }) {
                 : "Apply online in minutes to view the official class-wise fee breakdown, online discount eligibility, and receive your instant provisional receipt."}
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
-              <Link
-                href={href("/admissions/apply")}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#D9A441] hover:bg-[#e5b352] text-[#0f2645] text-sm font-extrabold shadow-md transition-colors"
-              >
-                <span>{isBn ? "অনলাইনে আবেদন করুন" : "Apply Online Now"}</span>
-                <ArrowRight size={16} />
-              </Link>
               {whatsappHref && (
                 <a
                   href={whatsappHref}
@@ -571,6 +561,20 @@ export function SchoolAdmissionsView({ site }: { site: PublicSiteBootstrap }) {
           </div>
         </div>
       )}
+
+      {/* Fee calculator follows the official poster; one primary application CTA follows it. */}
+      <AdmissionFeeCalculator site={site} />
+      <div className="flex justify-center -mt-6">
+        <Link
+          href={href("/admissions/apply")}
+          onClick={() => trackSchoolConversion("admission_application_start", { surface: "fee_calculator" }, analyticsEnabled)}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#D9A441] px-8 py-3.5 text-sm font-extrabold text-[#0f2645] shadow-md transition-colors hover:bg-[#e5b352] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#173B67] focus-visible:ring-offset-2"
+        >
+          <ClipboardCheck size={17} />
+          <span>{isBn ? "অনলাইনে আবেদন করুন" : "Apply Online"}</span>
+          <ArrowRight size={16} />
+        </Link>
+      </div>
 
       {/* Header Banner */}
       <div className="rounded-3xl bg-[#173B67] text-[#FAF9F5] p-8 sm:p-10 space-y-4 border-b-4 border-[#D9A441]">
@@ -621,15 +625,6 @@ export function SchoolAdmissionsView({ site }: { site: PublicSiteBootstrap }) {
               </span>
             </a>
           )}
-          <Link
-            href={href("/admissions/apply")}
-            onClick={() => trackSchoolConversion("admission_application_start", { surface: "admissions_banner" }, analyticsEnabled)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#D9A441] hover:bg-[#C69232] text-[#173B67] text-xs sm:text-sm font-extrabold transition-colors"
-          >
-            <ClipboardCheck size={15} />
-            <span>{isBn ? "অনলাইনে পূর্ণ ভর্তি আবেদন করুন" : "Apply Online — Full Application"}</span>
-            <ArrowRight size={14} />
-          </Link>
           <Link
             href={href("/fee-structure")}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs sm:text-sm font-semibold border border-white/20 transition-colors"
