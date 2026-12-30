@@ -1366,7 +1366,7 @@ export function SchoolContactView({ site }: { site: PublicSiteBootstrap }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <Link
-              href="/login?tab=guardian"
+              href="https://educationosbd.com/login?tab=guardian"
               className="rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 p-4 flex items-center justify-between transition-colors"
             >
               <div>
@@ -1376,7 +1376,7 @@ export function SchoolContactView({ site }: { site: PublicSiteBootstrap }) {
               <UserCheck size={18} className="text-[#D9A441]" />
             </Link>
             <Link
-              href="/login?tab=student"
+              href="https://educationosbd.com/login?tab=student"
               className="rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 p-4 flex items-center justify-between transition-colors"
             >
               <div>
@@ -1388,7 +1388,7 @@ export function SchoolContactView({ site }: { site: PublicSiteBootstrap }) {
           </div>
 
           <Link
-            href="/login?tab=staff"
+            href="https://educationosbd.com/login?tab=staff"
             className="inline-flex items-center gap-2 text-xs font-semibold text-[#F3CF7A] hover:underline"
           >
             <GraduationCap size={14} />

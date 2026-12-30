@@ -534,6 +534,31 @@ export async function fetchPublicNotices(
   return fetchPublicJson(`/api/v1/public/site/notices?${params.toString()}`);
 }
 
+/**
+ * Loads an optional secondary public website section (e.g. academics, notices, gallery)
+ * without crashing the entire page on transient upstream 5xx/timeout errors.
+ * Never swallows 401/403 authentication errors or 404 not-found responses.
+ */
+export async function fetchOptionalPublicSection<T>(
+  loader: () => Promise<T | null>,
+  label: string
+): Promise<{ data: T | null; degraded: boolean }> {
+  try {
+    const data = await loader();
+    return { data, degraded: false };
+  } catch (err) {
+    if (err instanceof PublicSiteFetchError && err.status >= 500) {
+      console.warn("[website-api] Optional public section degraded", {
+        label,
+        status: err.status,
+        code: err.code,
+      });
+      return { data: null, degraded: true };
+    }
+    throw err;
+  }
+}
+
 export async function fetchPublicAcademics(
   slug: string,
   previewToken?: string | null

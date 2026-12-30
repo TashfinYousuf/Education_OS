@@ -28,6 +28,7 @@ import secrets
 import uuid
 from urllib.parse import urlparse
 from decimal import Decimal
+from app.core.db_utils import optional_query
 from typing import Any, Dict, List, Optional
 
 from fastapi import (
@@ -926,16 +927,31 @@ def get_public_site_academics(
     )
     live_data = extract_config_snapshot(cfg) if is_preview else (cfg.published_snapshot or extract_config_snapshot(cfg))
 
-    grades_out = []
+    degraded: List[str] = []
+    grades_out: List[Dict[str, Any]] = []
     try:
         tid_uuid = uuid.UUID(str(tenant_id))
-        grades = (
-            db.query(GradeLevel)
-            .filter(GradeLevel.tenant_id == tid_uuid)
-            .order_by(GradeLevel.name.asc())
-            .all()
+        grades = optional_query(
+            db,
+            lambda: (
+                db.query(GradeLevel)
+                .filter(GradeLevel.tenant_id == tid_uuid)
+                .order_by(GradeLevel.name.asc())
+                .all()
+            ),
+            default=[],
+            label="public_site.academics.grades",
+            tenant_id=str(tenant_id),
+            degraded=degraded,
         )
-        subjects = db.query(Subject).filter(Subject.tenant_id == tid_uuid).all()
+        subjects = optional_query(
+            db,
+            lambda: db.query(Subject).filter(Subject.tenant_id == tid_uuid).all(),
+            default=[],
+            label="public_site.academics.subjects",
+            tenant_id=str(tenant_id),
+            degraded=degraded,
+        )
         subj_by_grade: Dict[str, List[Dict[str, Any]]] = {}
         for s in subjects:
             gid = str(s.grade_id) if s.grade_id else "general"
@@ -957,10 +973,20 @@ def get_public_site_academics(
     except ValueError:
         pass
 
-    routine_q = db.query(ClassRoutine).filter(ClassRoutine.tenant_id == str(tenant_id))
-    if class_name and class_name.strip():
-        routine_q = routine_q.filter(ClassRoutine.class_name == class_name.strip())
-    routines = routine_q.order_by(ClassRoutine.class_name.asc(), ClassRoutine.day_of_week.asc()).limit(200).all()
+    def _load_routines():
+        routine_q = db.query(ClassRoutine).filter(ClassRoutine.tenant_id == str(tenant_id))
+        if class_name and class_name.strip():
+            routine_q = routine_q.filter(ClassRoutine.class_name == class_name.strip())
+        return routine_q.order_by(ClassRoutine.class_name.asc(), ClassRoutine.day_of_week.asc()).limit(200).all()
+
+    routines = optional_query(
+        db,
+        _load_routines,
+        default=[],
+        label="public_site.academics.routines",
+        tenant_id=str(tenant_id),
+        degraded=degraded,
+    )
 
     _apply_public_cache_headers(response, tenant_id, "academics", is_preview, max_age=60)
     return {
@@ -982,6 +1008,7 @@ def get_public_site_academics(
             }
             for r in routines
         ],
+        "degraded": degraded,
     }
 
 

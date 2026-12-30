@@ -18,6 +18,7 @@ export default async function DomainNotFoundPage({
   const params = searchParams ? await searchParams : undefined;
   const isUnavailable = params?.reason === "unavailable";
   const isRevoked = params?.reason === "revoked";
+  const isPageNotFound = params?.reason === "page_not_found";
   const correlationRef =
     params?.ref && /^dom-[a-z0-9-]+$/i.test(params.ref) ? params.ref : null;
 
@@ -34,24 +35,30 @@ export default async function DomainNotFoundPage({
             <span>
               {isUnavailable
                 ? "HTTP 503 \u2022 Temporary Service Interruption"
-                : isRevoked
-                  ? "HTTP 404 \u2022 Domain Verification Required"
-                  : "HTTP 404 \u2022 Unverified or Unknown Hostname"}
+                : isPageNotFound
+                  ? "HTTP 404 \u2022 Page Not Found"
+                  : isRevoked
+                    ? "HTTP 404 \u2022 Domain Verification Required"
+                    : "HTTP 404 \u2022 Unverified or Unknown Hostname"}
             </span>
           </div>
           <h1 className="text-xl font-bold text-gray-900 dark:text-white">
             {isUnavailable
               ? "Service Temporarily Unavailable"
-              : isRevoked
-                ? "Domain Connection Suspended"
-                : "Institution Website Not Found"}
+              : isPageNotFound
+                ? "Page Not Found"
+                : isRevoked
+                  ? "Domain Connection Suspended"
+                  : "Institution Website Not Found"}
           </h1>
           <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-400">
             {isUnavailable
               ? "We are briefly unable to load this institution's website configuration. Please try again in a moment."
-              : isRevoked
-                ? "This domain is no longer actively linked to a verified institution. If you are the site administrator, re-verify ownership in your dashboard."
-                : "This web address is either not registered to an active institution or its DNS domain verification is still pending."}
+              : isPageNotFound
+                ? "The requested page does not exist on this institution's website. Please return to the homepage."
+                : isRevoked
+                  ? "This domain is no longer actively linked to a verified institution. If you are the site administrator, re-verify ownership in your dashboard."
+                  : "This web address is either not registered to an active institution or its DNS domain verification is still pending."}
           </p>
           {isUnavailable && correlationRef && (
             <p className="text-[11px] font-mono text-gray-500 dark:text-gray-400 pt-1">
@@ -60,7 +67,7 @@ export default async function DomainNotFoundPage({
           )}
         </div>
 
-        {!isUnavailable && (
+        {!isUnavailable && !isPageNotFound && (
           <div className="p-3.5 rounded-2xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-left text-xs text-gray-600 dark:text-gray-400 space-y-1">
             <p className="font-semibold text-gray-800 dark:text-gray-200">For School Administrators:</p>
             <p>
@@ -73,10 +80,16 @@ export default async function DomainNotFoundPage({
         )}
 
         <Link
-          href={isUnavailable ? "/" : "https://www.educationosbd.com"}
+          href={isUnavailable || isPageNotFound ? "/" : "https://www.educationosbd.com"}
           className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors shadow-sm"
         >
-          <span>{isUnavailable ? "Retry Loading Portal" : "Go to EducationOS Platform"}</span>
+          <span>
+            {isUnavailable
+              ? "Retry Loading Portal"
+              : isPageNotFound
+                ? "Return to Homepage"
+                : "Go to EducationOS Platform"}
+          </span>
           <ArrowRight size={14} />
         </Link>
       </div>
