@@ -715,7 +715,7 @@ export default function SchoolHomeView({ site }: { site: PublicSiteBootstrap }) 
                   <span>{isBn ? "পোর্টাল তথ্য দেখুন" : "Open Parent Portal"}</span>
                 </Link>
                 <Link
-                  href="/login?tab=guardian"
+                  href="https://educationosbd.com/login?tab=guardian"
                   onClick={() =>
                     trackSchoolConversion("portal_login_click", { surface: "home_portal_cta" }, analyticsEnabled)
                   }

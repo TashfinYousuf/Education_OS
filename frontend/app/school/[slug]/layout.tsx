@@ -63,16 +63,15 @@ export async function generateMetadata({
   const canonicalUrl = canonicalDomain
     ? `https://${canonicalDomain}${subpath === "/" ? "" : subpath}`
     : undefined;
-  const configuredOgImage = resolvePublicMediaUrl(
-    seo.og_image_url || brand.hero_image_url || brand.logo_url,
-    site.slug,
-    previewToken
-  );
-  // Public, host-resolved fallback: every school gets a real share card even
-  // before an administrator uploads a dedicated OG asset.
-  const ogImg =
-    configuredOgImage ||
-    (canonicalDomain ? new URL("/opengraph-image", `https://${canonicalDomain}`).toString() : undefined);
+  // Always emit the deterministic 1200x630 PNG social card on the school's own host
+  // so Facebook, WhatsApp, and Messenger crawlers receive a reliable tenant-branded preview.
+  const ogImg = canonicalDomain
+    ? new URL("/opengraph-image", `https://${canonicalDomain}`).toString()
+    : resolvePublicMediaUrl(
+        seo.og_image_url || brand.hero_image_url || brand.logo_url,
+        site.slug,
+        previewToken
+      );
   const logoSrc = resolvePublicMediaUrl(brand.logo_url, site.slug, previewToken);
   const faviconSrc = resolvePublicMediaUrl(
     (brand as Record<string, string | undefined>).favicon_url || brand.logo_url,
@@ -119,7 +118,9 @@ export async function generateMetadata({
       siteName: brand.school_name || title,
       locale: "en_US",
       alternateLocale: ["bn_BD"],
-      images: ogImg ? [{ url: ogImg, alt: brand.school_name || title }] : undefined,
+      images: ogImg
+        ? [{ url: ogImg, width: 1200, height: 630, type: "image/png", alt: brand.school_name || title }]
+        : undefined,
     },
     twitter: {
       card: "summary_large_image",

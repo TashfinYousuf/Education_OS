@@ -169,6 +169,20 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set("x-educationos-pathname", pathname);
   requestHeaders.set("x-educationos-base-path", "");
 
+  if (decision.action === "not_found") {
+    const notFoundUrl = request.nextUrl.clone();
+    notFoundUrl.pathname = "/domain-not-found";
+    notFoundUrl.searchParams.set("reason", "page_not_found");
+    const res = NextResponse.rewrite(notFoundUrl, { status: 404 });
+    res.headers.set("Cache-Control", "no-store");
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    res.headers.set("Vary", "Host, X-Forwarded-Host");
+    if (lookup.correlationId) {
+      res.headers.set("X-EducationOS-Correlation-Id", lookup.correlationId);
+    }
+    return res;
+  }
+
   if (decision.action === "redirect_admin_login") {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";

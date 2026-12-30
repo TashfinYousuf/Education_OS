@@ -18,9 +18,20 @@ export async function GET(
     );
   }
 
-  const brand = site.brand_identity || {};
+  const brand = (site.brand_identity || {}) as Record<string, string | undefined>;
   const theme = site.theme_config || {};
   const logo = resolvePublicMediaUrl(brand.logo_url, slug);
+  const appleIcon = resolvePublicMediaUrl(brand.apple_touch_icon_url, slug);
+  const icons = [
+    ...(logo
+      ? [
+          { src: logo, sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: logo, sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ]
+      : []),
+    ...(appleIcon ? [{ src: appleIcon, sizes: "180x180", type: "image/png", purpose: "any" }] : []),
+    { src: "/favicon.ico", sizes: "any", purpose: "any" },
+  ];
 
   return NextResponse.json(
     {
@@ -39,12 +50,7 @@ export async function GET(
       lang: "bn",
       dir: "ltr",
       categories: ["education"],
-      icons: logo
-        ? [
-            { src: logo, sizes: "any", type: "image/png", purpose: "any" },
-            { src: logo, sizes: "any", type: "image/png", purpose: "maskable" },
-          ]
-        : [],
+      icons,
     },
     {
       headers: {

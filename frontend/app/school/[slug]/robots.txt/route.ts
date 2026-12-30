@@ -46,7 +46,7 @@ export async function GET(
   const sitemapUrl = canonicalHost
     ? `https://${canonicalHost}/sitemap.xml`
     : `/school/${site.slug}/sitemap.xml`;
-  const body = `User-agent: *\nAllow: /\nDisallow: /dashboard/\nDisallow: /api/\nSitemap: ${sitemapUrl}\n`;
+  const body = `User-agent: *\nAllow: /\nDisallow: /dashboard/\nDisallow: /api/\nDisallow: /login\nDisallow: /parent-portal\nDisallow: /*?preview_token=\nSitemap: ${sitemapUrl}\n`;
   return new NextResponse(body, {
     status: 200,
     headers: {
