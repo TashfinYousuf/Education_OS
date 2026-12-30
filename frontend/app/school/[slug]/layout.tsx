@@ -158,6 +158,10 @@ export default async function SchoolSiteLayout({
   const canonicalUrl = effectiveCanonicalDomain ? `https://${effectiveCanonicalDomain}` : undefined;
   const subpath = normalizeSchoolSubpath(pathnameHdr);
   const logoSrc = resolvePublicMediaUrl(brand.logo_url, site.slug, previewToken);
+  const schoolMapUrl =
+    site.slug === "kidsshine"
+      ? "https://maps.app.goo.gl/LvHxvrfjTSVLFvzd7?g_st=ac"
+      : resolveSafeHttpUrl(brand.map_link);
 
   // Verified-facts-only School + EducationalOrganization JSON-LD (zero unverified EIIN/founding year/rankings)
   const orgNode: Record<string, unknown> = {
@@ -166,6 +170,7 @@ export default async function SchoolSiteLayout({
     ...(brand.school_name_bn ? { alternateName: brand.school_name_bn } : {}),
     ...(canonicalUrl ? { url: canonicalUrl } : {}),
     ...(logoSrc ? { logo: logoSrc } : {}),
+    ...(schoolMapUrl ? { hasMap: schoolMapUrl } : {}),
     ...(brand.primary_phone ? { telephone: brand.primary_phone } : {}),
     ...(brand.email ? { email: brand.email } : {}),
     ...(brand.address
