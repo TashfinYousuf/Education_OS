@@ -30,6 +30,7 @@ describe("Multi-Tenant Domain Resolution & Env Consolidation", () => {
 
     assert.equal(isPlatformControlHost("educationosbd.com"), true);
     assert.equal(isPlatformControlHost("www.educationosbd.com"), true);
+    assert.equal(isPlatformControlHost("hrtlabs.educationosbd.com"), true);
     assert.equal(isPlatformControlHost("school-os.vercel.app"), true);
     assert.equal(isPlatformControlHost("kids-shine.educationosbd.com"), false);
     assert.equal(isPlatformControlHost("kidsshinebd.com"), false);
@@ -40,6 +41,7 @@ describe("Multi-Tenant Domain Resolution & Env Consolidation", () => {
     assert.equal(extractPlatformSubdomainSlug("abc.educationosbd.com"), "abc");
     assert.equal(extractPlatformSubdomainSlug("www.educationosbd.com"), null);
     assert.equal(extractPlatformSubdomainSlug("api.educationosbd.com"), null);
+    assert.equal(extractPlatformSubdomainSlug("hrtlabs.educationosbd.com"), null);
     assert.equal(extractPlatformSubdomainSlug("a.b.educationosbd.com"), null);
     assert.equal(extractPlatformSubdomainSlug("kidsshinebd.com"), null);
   });
@@ -370,3 +372,18 @@ describe("Multi-Tenant Domain Resolution & Env Consolidation", () => {
   });
 });
 
+
+
+describe("HRT Labs platform-owned host isolation", () => {
+  it("keeps the HRT host reserved and separate from tenant slug resolution", () => {
+    assert.equal(isPlatformControlHost("hrtlabs.educationosbd.com"), true);
+    assert.equal(extractPlatformSubdomainSlug("hrtlabs.educationosbd.com"), null);
+  });
+
+  it("rewrites only the exact HRT host in the edge proxy", () => {
+    const proxySource = fs.readFileSync(path.join(frontendRoot, "proxy.ts"), "utf8");
+    assert.ok(proxySource.includes('hostname === "hrtlabs.educationosbd.com"'));
+    assert.ok(proxySource.includes('pathname === "/" ? "/hrt-labs"'));
+    assert.ok(!proxySource.includes("\\n  // HRT Labs is a platform-owned"));
+  });
+});
