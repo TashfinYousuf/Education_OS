@@ -86,14 +86,12 @@ export default function SchoolSiteShell({
   const youtubeHref = sanitizeSafeHttpUrl(brand.youtube_url);
   const schoolName = (isBn && brand.school_name_bn) || brand.school_name || "Institutional Website";
   const mapLinkHref =
-    site.slug === "kidsshine"
-      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("Nazrul Avenue, Kandirpar, Cumilla, Bangladesh")}`
-      : sanitizeSafeHttpUrl(brand.map_link) ||
-        (brand.google_place_id
-          ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(schoolName)}&destination_place_id=${encodeURIComponent(String(brand.google_place_id))}`
-          : brand.address || brand.address_bn
-            ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${schoolName}, ${brand.address || brand.address_bn}, Bangladesh`)}`
-            : null);
+    sanitizeSafeHttpUrl(brand.map_link) ||
+    (brand.google_place_id
+      ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(schoolName)}&destination_place_id=${encodeURIComponent(String(brand.google_place_id))}`
+      : brand.address || brand.address_bn
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(brand.address || brand.address_bn || "")}`
+        : null);
   const mapEmbedHref = sanitizeSafeHttpUrl(brand.map_embed_url, { httpsOnly: true });
   const shortCode = brand.short_code || schoolName.slice(0, 2).toUpperCase();
   const effectiveBasePath = basePath !== undefined ? basePath : `/school/${site.slug}`;
@@ -268,7 +266,7 @@ export default function SchoolSiteShell({
                     <span>{brand.email}</span>
                   </a>
                 )}
-                {(brand.address || brand.address_bn || site.slug === "kidsshine") && (
+                {(brand.address || brand.address_bn) && (
                   <a
                     href={mapLinkHref || undefined}
                     target="_blank"
@@ -277,7 +275,7 @@ export default function SchoolSiteShell({
                     className="inline-flex max-w-[48vw] sm:max-w-none items-center gap-1.5 text-[#FAF9F5]/75 hover:text-[#D9A441] transition-colors"
                   >
                     <MapPin size={13} className="text-[#D9A441]" />
-                    <span className="truncate">{site.slug === "kidsshine" ? "Nazrul Avenue, Kandirpar, Cumilla, Bangladesh" : (isBn && brand.address_bn ? brand.address_bn : brand.address)}</span>
+                    <span className="truncate">{isBn && brand.address_bn ? brand.address_bn : brand.address}</span>
                   </a>
                 )}
               </div>

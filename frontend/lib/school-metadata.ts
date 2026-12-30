@@ -163,11 +163,13 @@ export async function generateSchoolSubpageMetadata(
     (routeMeta ? routeMeta.descEn(name) : undefined) ||
     seo.meta_description_en ||
     `Official website of ${name}.`;
-  const ogImg = resolvePublicMediaUrl(
-    seo.og_image_url || brand.hero_image_url || brand.logo_url,
-    site?.slug || slug,
-    previewToken
-  );
+  const ogImg = canonicalDomain
+    ? new URL("/opengraph-image", `https://${canonicalDomain}`).toString()
+    : resolvePublicMediaUrl(
+        seo.og_image_url || brand.hero_image_url || brand.logo_url,
+        site?.slug || slug,
+        previewToken
+      );
 
   return {
     ...built,
@@ -189,7 +191,9 @@ export async function generateSchoolSubpageMetadata(
       siteName: name,
       locale: "en_US",
       alternateLocale: ["bn_BD"],
-      images: ogImg ? [{ url: ogImg, alt: resolvedTitle }] : undefined,
+      images: ogImg
+        ? [{ url: ogImg, width: 1200, height: 630, type: "image/png", alt: resolvedTitle }]
+        : undefined,
       ...(built.openGraph || {}),
     },
     twitter: {
