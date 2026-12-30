@@ -274,10 +274,10 @@ export default function SchoolSiteShell({
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="Open school location in Google Maps"
-                    className="hidden lg:inline-flex items-center gap-1.5 text-[#FAF9F5]/75 hover:text-[#D9A441] transition-colors"
+                    className="inline-flex max-w-[48vw] sm:max-w-none items-center gap-1.5 text-[#FAF9F5]/75 hover:text-[#D9A441] transition-colors"
                   >
                     <MapPin size={13} className="text-[#D9A441]" />
-                    <span>{site.slug === "kidsshine" ? "Nazrul Avenue, Kandirpar, Cumilla, Bangladesh" : (isBn && brand.address_bn ? brand.address_bn : brand.address)}</span>
+                    <span className="truncate">{site.slug === "kidsshine" ? "Nazrul Avenue, Kandirpar, Cumilla, Bangladesh" : (isBn && brand.address_bn ? brand.address_bn : brand.address)}</span>
                   </a>
                 )}
               </div>
