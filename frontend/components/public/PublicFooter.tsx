@@ -184,7 +184,10 @@ export default function PublicFooter() {
 
         {/* Bottom Bar */}
         <div className="pt-8 border-t border-slate-900/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
-          <div className="flex flex-col items-center gap-1 sm:items-start">\n            <p>© {new Date().getFullYear()} EducationOS Technologies. {t("footer.rights")}</p>\n            <p className="text-[11px] text-slate-500">A product of <a href="https://hrtlabs.educationosbd.com" className="font-semibold text-slate-600 underline decoration-slate-400/40 underline-offset-4 transition hover:text-indigo-500 dark:text-slate-300 dark:hover:text-indigo-300">HRT Labs</a></p>\n          </div>
+          <div className="flex flex-col items-center gap-1 sm:items-start">
+            <p>© {new Date().getFullYear()} EducationOS Technologies. {t("footer.rights")}</p>
+            <p className="text-[11px] text-slate-500">A product of <a href="https://hrtlabs.educationosbd.com" className="font-semibold text-slate-600 underline decoration-slate-400/40 underline-offset-4 transition hover:text-indigo-500 dark:text-slate-300 dark:hover:text-indigo-300">HRT Labs</a></p>
+          </div>
           <div className="flex items-center gap-1">
             <span>Crafted with</span>
             <Heart size={12} className="text-rose-500 fill-rose-500" />
