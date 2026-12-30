@@ -18,8 +18,21 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/platform", destination: "/features", permanent: false },
-      { source: "/privacy", destination: "/legal/privacy", permanent: false },
-      { source: "/terms", destination: "/legal/terms", permanent: false },
+      // These legacy aliases belong only to the EducationOS platform host.
+      // Tenant custom domains own /privacy and /terms and must reach their
+      // tenant-scoped pages through proxy.ts without being redirected here.
+      {
+        source: "/privacy",
+        destination: "/legal/privacy",
+        permanent: false,
+        has: [{ type: "host", value: "^(?:www\\.)?educationosbd\\.com$" }],
+      },
+      {
+        source: "/terms",
+        destination: "/legal/terms",
+        permanent: false,
+        has: [{ type: "host", value: "^(?:www\\.)?educationosbd\\.com$" }],
+      },
       { source: "/documentation", destination: "/docs", permanent: false },
     ];
   },
