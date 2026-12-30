@@ -161,7 +161,7 @@ export default async function SchoolSiteLayout({
   const schoolMapUrl =
     site.slug === "kidsshine"
       ? "https://maps.app.goo.gl/LvHxvrfjTSVLFvzd7?g_st=ac"
-      : resolveSafeHttpUrl(brand.map_link);
+      : undefined;
 
   // Verified-facts-only School + EducationalOrganization JSON-LD (zero unverified EIIN/founding year/rankings)
   const orgNode: Record<string, unknown> = {
