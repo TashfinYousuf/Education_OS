@@ -1,9 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { motion } from "framer-motion";
 import {
-  ArrowUpRight, Atom, BrainCircuit, ShieldCheck, GraduationCap, Factory,
+  ArrowUpRight, BrainCircuit, ShieldCheck, GraduationCap, Factory,
   Landmark, BookOpen, Workflow, Layers3, Compass, Sparkles, Github,
   ArrowRight, Globe2, Microscope, Network, Cpu, Fingerprint
 } from "lucide-react";
