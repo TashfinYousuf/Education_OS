@@ -6,7 +6,8 @@ export const PLATFORM_CONTROL_HOSTS = new Set([
   "www.educationosbd.com",
   "api.educationosbd.com",
   "admin.educationosbd.com",
-  "app.educationosbd.com",\n  "hrtlabs.educationosbd.com",
+  "app.educationosbd.com",
+  "hrtlabs.educationosbd.com",
   "localhost",
   "127.0.0.1",
 ]);
@@ -16,7 +17,7 @@ export const RESERVED_SUBDOMAINS = new Set([
   "security", "billing", "noreply", "offers", "support", "docs", "help",
   "status", "cdn", "assets", "static", "login", "portal", "dashboard",
   "platform", "oauth", "auth", "webhook", "webhooks", "cname", "ns1", "ns2",
-  "verify", "activate", "onboard", "educationos",
+  "verify", "activate", "onboard", "educationos", "hrtlabs",
 ]);
 
 export interface ResolvedDomainMetadata {
