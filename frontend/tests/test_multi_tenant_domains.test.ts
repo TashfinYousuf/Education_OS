@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import nextConfig from "../next.config.ts";
 
 import { resolveApiUrl } from "../lib/api-client.ts";
 import {
@@ -24,6 +25,25 @@ const __dirname = path.dirname(__filename);
 const frontendRoot = path.resolve(__dirname, "..");
 
 describe("Multi-Tenant Domain Resolution & Env Consolidation", () => {
+  it("scopes legacy /privacy and /terms redirects to EducationOS platform hosts only", async () => {
+    const redirects = await nextConfig.redirects?.();
+    assert.ok(Array.isArray(redirects));
+    for (const [source, destination] of [
+      ["/privacy", "/legal/privacy"],
+      ["/terms", "/legal/terms"],
+    ]) {
+      const rule = redirects.find((entry) => entry.source === source && entry.destination === destination);
+      assert.ok(rule, `Expected platform alias redirect for ${source}`);
+      assert.ok(
+        rule.has?.some((condition) =>
+          condition.type === "host" &&
+          condition.value === "^(?:www\\.)?educationosbd\\.com$"
+        ),
+        `${source} redirect must be restricted to educationosbd.com and www.educationosbd.com`
+      );
+    }
+  });
+
   it("normalizes request hostnames and detects platform control vs school hosts", () => {
     assert.equal(normalizeRequestHostname("WWW.EducationOSBD.com:443."), "www.educationosbd.com");
     assert.equal(normalizeRequestHostname("kids-shine.educationosbd.com:3000"), "kids-shine.educationosbd.com");
