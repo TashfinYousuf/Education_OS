@@ -6,7 +6,7 @@ export const PLATFORM_CONTROL_HOSTS = new Set([
   "www.educationosbd.com",
   "api.educationosbd.com",
   "admin.educationosbd.com",
-  "app.educationosbd.com",
+  "app.educationosbd.com",\n  "hrtlabs.educationosbd.com",
   "localhost",
   "127.0.0.1",
 ]);
