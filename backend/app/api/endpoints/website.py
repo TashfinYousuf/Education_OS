@@ -1482,6 +1482,7 @@ def _public_site_origin_hostname(request: Request) -> str:
 @public_router.get("/admissions/options")
 def get_public_admission_options(
     request: Request,
+    response: Response,
     slug: Optional[str] = Query(default=None, max_length=80),
     db: Session = Depends(get_public_db),
 ):
@@ -1501,6 +1502,8 @@ def get_public_admission_options(
         .all()
     )
     admission_cfg = cfg.admission_sections if isinstance(cfg.admission_sections, dict) else {}
+    response.headers["Cache-Control"] = "public, max-age=15, stale-while-revalidate=30"
+    response.headers["Vary"] = "Host, X-Forwarded-Host"
     configured_classes = admission_cfg.get("eligible_classes")
     options = []
     for session in sessions:
@@ -1745,6 +1748,7 @@ class PublicPaymentIntentPayload(BaseModel):
 @public_router.get("/admissions/quote")
 def get_public_admission_fee_quote(
     request: Request,
+    response: Response,
     class_name: str = Query(..., min_length=1, max_length=80),
     medium: str = Query(default="Bangla", max_length=20),
     channel: str = Query(default="ONLINE", max_length=20),
@@ -1767,6 +1771,8 @@ def get_public_admission_fee_quote(
     effective_slug = slug if is_platform_control_host(hostname) else None
     tenant_id, cfg, _, _ = _require_resolved_public_site(db, request, effective_slug, hostname)
     tid = str(tenant_id)
+    response.headers["Cache-Control"] = "public, max-age=15, stale-while-revalidate=30"
+    response.headers["Vary"] = "Host, X-Forwarded-Host"
 
     sess = None
     if session_id:
