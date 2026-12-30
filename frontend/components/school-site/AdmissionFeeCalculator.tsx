@@ -1,12 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowRight, Calculator, CheckCircle2, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { Calculator, CheckCircle2, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { useLanguage } from "@/components/providers";
 import { resolveApiUrl } from "@/lib/api-client";
 import type { PublicSiteBootstrap } from "@/lib/website-api";
-import { useSchoolSiteContext } from "@/components/school-site/SchoolSiteContext";
 
 type SessionOption = {
   id: string;
@@ -47,7 +45,6 @@ function formatBdt(value: string | number | undefined): string {
 export default function AdmissionFeeCalculator({ site }: { site: PublicSiteBootstrap }) {
   const { language } = useLanguage();
   const isBn = language === "BN";
-  const { href } = useSchoolSiteContext(site.slug);
 
   const [sessions, setSessions] = useState<SessionOption[]>([]);
   const [sessionId, setSessionId] = useState("");
@@ -64,7 +61,7 @@ export default function AdmissionFeeCalculator({ site }: { site: PublicSiteBoots
     const qs = site.slug ? `?slug=${encodeURIComponent(site.slug)}` : "";
     fetch(resolveApiUrl(`/api/v1/public/site/admissions/options${qs}`), {
       method: "GET",
-      cache: "no-store",
+      cache: "default",
       headers: { Accept: "application/json" },
     })
       .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
@@ -142,13 +139,6 @@ export default function AdmissionFeeCalculator({ site }: { site: PublicSiteBoots
   if (optionsError || sessions.length === 0) {
     return null;
   }
-
-  const applyParams = new URLSearchParams({
-    ...(sessionId ? { session: sessionId } : {}),
-    ...(selectedClass ? { class: selectedClass } : {}),
-    medium,
-  });
-  const applyHref = `${href("/admissions/apply")}?${applyParams.toString()}`;
 
   return (
     <section
@@ -365,20 +355,13 @@ export default function AdmissionFeeCalculator({ site }: { site: PublicSiteBoots
             </>
           )}
 
-          <div className="pt-2 flex flex-wrap items-center gap-3">
-            <Link
-              href={applyHref}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#D9A441] hover:bg-[#e5b352] text-[#0f2645] text-sm font-extrabold shadow-md transition-colors"
-            >
-              <span>{isBn ? "এই তথ্য নিয়ে অনলাইনে আবেদন করুন" : "Apply Online Now"}</span>
-              <ArrowRight size={16} />
-            </Link>
-            <Link
-              href={href("/fee-structure")}
-              className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-600 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          <div className="pt-2">
+            <a
+              href="/fee-structure"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-4 py-3 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <span>{isBn ? "সম্পূর্ণ ফি কাঠামো" : "Full Fee Structure"}</span>
-            </Link>
+            </a>
           </div>
         </div>
       </div>
