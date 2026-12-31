@@ -62,6 +62,22 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/portal") ||
     pathname.startsWith("/api");
 
+  // HRT Labs is a platform-owned brand host, not a tenant custom domain.
+  // Keep it outside tenant-domain resolution and rewrite internally to its isolated route.
+  if (hostname === "hrtlabs.educationosbd.com") {
+    const hrtHeaders = createSanitizedHeaders(request.headers);
+    hrtHeaders.set("x-educationos-platform-site", "hrt-labs");
+    const hrtUrl = request.nextUrl.clone();
+    hrtUrl.pathname = pathname === "/" ? "/hrt-labs" : (pathname === "/hrt-labs" || pathname.startsWith("/hrt-labs/") ? pathname : `/hrt-labs${pathname}`);
+    const hrtResponse = NextResponse.rewrite(hrtUrl, { request: { headers: hrtHeaders } });
+    hrtResponse.headers.set("Vary", "Host, X-Forwarded-Host");
+    hrtResponse.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
+    hrtResponse.headers.set("X-Content-Type-Options", "nosniff");
+    hrtResponse.headers.set("X-Frame-Options", "SAMEORIGIN");
+    hrtResponse.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    return hrtResponse;
+  }
+
   // Platform root / control hostnames (www.educationosbd.com, educationosbd.com, *.vercel.app, localhost)
   if (!hostname || isPlatformControlHost(hostname)) {
     const reqHeaders = createSanitizedHeaders(request.headers);
