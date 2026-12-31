@@ -112,9 +112,18 @@ describe("OpenSEO Remediation: /programs 500, Tenant Route Isolation, Canonical 
     const pricingPage = fs.readFileSync(path.join(process.cwd(), "app/pricing/page.tsx"), "utf8");
     assert.match(pricingPage, /<h1[\s>]/);
 
-    for (const seg of ["pricing", "features", "security", "solutions", "support", "about", "contact"]) {
+    for (const seg of ["pricing", "features", "security", "support", "about", "contact"]) {
       const layoutSrc = fs.readFileSync(path.join(process.cwd(), `app/${seg}/layout.tsx`), "utf8");
       assert.match(layoutSrc, new RegExp(`https://educationosbd\\.com/${seg}`));
+    }
+
+    const solutionsLayout = fs.readFileSync(path.join(process.cwd(), "app/solutions/layout.tsx"), "utf8");
+    assert.doesNotMatch(solutionsLayout, /alternates:\\s*\\{\\s*canonical:/,
+      "The shared solutions layout must not force the /solutions canonical onto child routes.");
+
+    for (const seg of ["schools", "colleges", "academies"]) {
+      const pageSrc = fs.readFileSync(path.join(process.cwd(), `app/solutions/${seg}/page.tsx`), "utf8");
+      assert.match(pageSrc, new RegExp(`https://educationosbd\\.com/solutions/${seg}`));
     }
 
     for (const priv of ["login", "onboard", "portal", "activate", "forgot-password", "reset-password"]) {
