@@ -2,7 +2,7 @@
 
 import {
   ArrowUpRight, BrainCircuit, ShieldCheck, GraduationCap, Factory,
-  Landmark, BookOpen, Workflow, Layers3, Compass, Sparkles, Github,
+  Landmark, BookOpen, Workflow, Layers3, Compass, Sparkles,
   ArrowRight, Globe2, Microscope, Network, Cpu, Fingerprint
 } from "lucide-react";
 
@@ -116,7 +116,7 @@ export default function HrtLabsPage() {
 
       <section className="relative z-10 px-5 pb-24 sm:px-8">
         <div className="mx-auto max-w-7xl overflow-hidden rounded-[2rem] border border-cyan-100/15 bg-gradient-to-br from-cyan-300/[0.12] via-blue-500/[0.08] to-violet-500/[0.1] px-7 py-14 text-center sm:px-14">
-          <Globe2 className="mx-auto text-cyan-100" size={28}/><p className="mt-5 text-[10px] font-bold uppercase tracking-[0.25em] text-cyan-100/70">The next chapter</p><h2 className="mx-auto mt-4 max-w-3xl text-3xl font-semibold tracking-[-0.04em] sm:text-5xl">Build what moves humanity forward.</h2><p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-slate-300">We are building across disciplines, products and possibilities. Explore the work, follow the research and connect with HRT Labs.</p><a href="https://github.com/TashfinYousuf" target="_blank" rel="noreferrer" className="mt-8 inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-bold text-slate-950 transition hover:bg-cyan-100">Connect on GitHub <Github size={16}/></a>
+          <Globe2 className="mx-auto text-cyan-100" size={28}/><p className="mt-5 text-[10px] font-bold uppercase tracking-[0.25em] text-cyan-100/70">The next chapter</p><h2 className="mx-auto mt-4 max-w-3xl text-3xl font-semibold tracking-[-0.04em] sm:text-5xl">Build what moves humanity forward.</h2><p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-slate-300">We are building across disciplines, products and possibilities. Explore the work, follow the research and connect with HRT Labs.</p><a href="https://github.com/TashfinYousuf" target="_blank" rel="noopener noreferrer" className="mt-8 inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-bold text-slate-950 transition hover:bg-cyan-100">Connect on GitHub <ArrowUpRight size={16}/></a>
         </div>
       </section>
 
