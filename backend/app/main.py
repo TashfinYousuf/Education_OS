@@ -83,6 +83,7 @@ from app.api.endpoints.notifications import router as notifications_router
 
 from app.api.endpoints import workspaces
 from app.api.endpoints import library as library_endpoints
+from app.api.endpoints import recruitment as recruitment_endpoints
 
 
 @asynccontextmanager
@@ -257,6 +258,9 @@ app.include_router(website_endpoints.admin_router, prefix=f"{settings.API_V1_STR
 app.include_router(platform_owner_endpoints.router, prefix=f"{settings.API_V1_STR}/platform", tags=["Platform Owner Control Center"])
 app.include_router(workspaces.router, prefix=f"{settings.API_V1_STR}/workspaces", tags=["Workspaces & School vs Academy Switcher"])
 app.include_router(library_endpoints.router, prefix=f"{settings.API_V1_STR}/library", tags=["Smart School Library & Tokens"])
+app.include_router(recruitment_endpoints.public_router, prefix=f"{settings.API_V1_STR}/public/careers", tags=["Public Institutional Careers"])
+app.include_router(recruitment_endpoints.admin_router, prefix=f"{settings.API_V1_STR}/recruitment/admin", tags=["Multi-Tenant Recruitment Workspace"])
+app.include_router(recruitment_endpoints.omnichannel_router, prefix=f"{settings.API_V1_STR}/omnichannel/admin", tags=["Omnichannel Content Workspace"])
 
 
 @app.get("/")

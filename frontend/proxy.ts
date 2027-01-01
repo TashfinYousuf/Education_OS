@@ -6,6 +6,7 @@ import {
   extractPlatformSubdomainSlug,
   extractTrustedRequestHostname,
   isPlatformControlHost,
+  isPublicSchoolPath,
   resolvePublicDomain,
 } from "@/lib/tenant-domain";
 
@@ -118,7 +119,7 @@ export async function proxy(request: NextRequest) {
     const fallbackSlug = extractPlatformSubdomainSlug(hostname);
     if (
       fallbackSlug &&
-      (PUBLIC_SCHOOL_PATHS.has(pathname) ||
+      (isPublicSchoolPath(pathname) ||
         pathname === "/sitemap.xml" ||
         pathname === "/robots.txt" ||
         pathname === "/manifest.json")

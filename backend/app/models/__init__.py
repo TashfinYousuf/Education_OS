@@ -61,6 +61,15 @@ from app.models.website import (
     WebsiteExamSchedule,
     WebsiteLeadershipMember,
 )
+from app.models.recruitment import (
+    JobPosting,
+    JobApplication,
+    CandidateDocument,
+    ApplicationEvent,
+    ScreeningRun,
+    InterviewEvent,
+    OmnichannelDraft,
+)
 
 __all__ = [
     "Base",
@@ -151,5 +160,12 @@ __all__ = [
     "MarksDistribution",
     "WebsiteExamSchedule",
     "WebsiteLeadershipMember",
+    "JobPosting",
+    "JobApplication",
+    "CandidateDocument",
+    "ApplicationEvent",
+    "ScreeningRun",
+    "InterviewEvent",
+    "OmnichannelDraft",
 ]
 

@@ -25,7 +25,7 @@ def test_alembic_dag_single_head():
     script = alembic.script.ScriptDirectory.from_config(config)
     heads = script.get_heads()
     assert len(heads) == 1, f"Expected exactly 1 head, found {heads}"
-    assert heads[0] in ("c1a2b3c4d5e6", "e5f6a7b8c9d0", "f6a7b8c9d0e1", "b2c3d4e5f6a7", "c3d4e5f6a7b8", "c4d5e6f7a8b9", "d5e6f7a8b9c0", "cedb24c053f7", "407a7716be83", "a2b3c4d5e6f7", "04834912199b", "e7f8a9b0c1d2", "f8a9b0c1d2e3", "a9b0c1d2e3f4", "b1c2d3e4f5a6", "c2d3e4f5a6b7"), f"Expected head to be known valid head, got {heads[0]}"
+    assert heads[0] in ("c1a2b3c4d5e6", "e5f6a7b8c9d0", "f6a7b8c9d0e1", "b2c3d4e5f6a7", "c3d4e5f6a7b8", "c4d5e6f7a8b9", "d5e6f7a8b9c0", "cedb24c053f7", "407a7716be83", "a2b3c4d5e6f7", "04834912199b", "e7f8a9b0c1d2", "f8a9b0c1d2e3", "a9b0c1d2e3f4", "b1c2d3e4f5a6", "c2d3e4f5a6b7", "d3e4f5a6b7c8"), f"Expected head to be known valid head, got {heads[0]}"
 
 
 def test_alembic_dag_no_dangling_parents():

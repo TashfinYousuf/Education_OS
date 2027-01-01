@@ -15,7 +15,7 @@ import {
   LayoutDashboard, Users, GraduationCap, BookOpen, 
   Settings as SettingsIcon, LogOut, Fingerprint, Trophy, School, 
   Menu, ChevronLeft, Globe, ShieldCheck, MessageSquare, Building2, Phone, Wallet, ShieldAlert,
-  Languages, Mic, HelpCircle, CalendarCheck, BrainCircuit, Sparkles, UserPlus, Compass, Library
+  Languages, Mic, HelpCircle, CalendarCheck, BrainCircuit, Sparkles, UserPlus, Compass, Library, Briefcase, Share2
 } from "lucide-react";
 import RoleRouteGuard from "@/components/RoleRouteGuard";
 import OfflineBanner from "@/components/OfflineBanner";
@@ -165,6 +165,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           items: [
             { name: language === "EN" ? "Overview" : "ওভারভিউ", href: "/dashboard", icon: LayoutDashboard },
             { name: language === "EN" ? "Website & CMS" : "প্রতিষ্ঠানের ওয়েবসাইট", href: "/dashboard/website", icon: Globe },
+            { name: language === "EN" ? "Recruitment" : "নিয়োগ ও ক্যারিয়ার", href: "/dashboard/recruitment", icon: Briefcase },
+            { name: language === "EN" ? "Omnichannel" : "অমনিচ্যানেল", href: "/dashboard/omnichannel", icon: Share2 },
             { name: language === "EN" ? "Notices" : "বিজ্ঞপ্তি", href: "/dashboard/notices", icon: School },
             ...(userRole === "admission_officer"
               ? [{ name: language === "EN" ? "Admissions" : "ভর্তি কার্যক্রম", href: "/dashboard/admissions", icon: UserPlus }]
@@ -268,6 +270,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         title: language === "EN" ? "Institution & Staff" : "প্রতিষ্ঠান ও শিক্ষক",
         items: [
           { name: language === "EN" ? "Website & CMS" : "প্রতিষ্ঠানের ওয়েবসাইট", href: "/dashboard/website", icon: Globe },
+          { name: language === "EN" ? "Recruitment" : "নিয়োগ ও ক্যারিয়ার", href: "/dashboard/recruitment", icon: Briefcase },
+          { name: language === "EN" ? "Omnichannel" : "অমনিচ্যানেল", href: "/dashboard/omnichannel", icon: Share2 },
           { name: language === "EN" ? "Smart Library" : "স্মার্ট লাইব্রেরি", href: "/dashboard/library", icon: Library },
           { name: language === "EN" ? "Admissions" : "ভর্তি কার্যক্রম", href: "/dashboard/admissions", icon: UserPlus },
           { name: language === "EN" ? "Educators" : "শিক্ষকবৃন্দ", href: "/dashboard/teachers", icon: GraduationCap },
@@ -334,10 +338,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       ],
       finance_officer: ["/dashboard", "/dashboard/finance", "/dashboard/admissions", "/dashboard/notices", "/dashboard/profile"],
       accountant: ["/dashboard", "/dashboard/finance", "/dashboard/admissions", "/dashboard/notices", "/dashboard/profile"],
-      content_manager: ["/dashboard", "/dashboard/website", "/dashboard/notices", "/dashboard/profile"],
+      content_manager: ["/dashboard", "/dashboard/website", "/dashboard/recruitment", "/dashboard/omnichannel", "/dashboard/notices", "/dashboard/profile"],
       admission_officer: ["/dashboard", "/dashboard/admissions", "/dashboard/website", "/dashboard/notices", "/dashboard/profile"],
       academic_coordinator: ["/dashboard", "/dashboard/academic", "/dashboard/teachers", "/dashboard/notices", "/dashboard/website", "/dashboard/profile"],
-      auditor: ["/dashboard", "/dashboard/website", "/dashboard/notices", "/dashboard/profile"],
+      auditor: ["/dashboard", "/dashboard/website", "/dashboard/recruitment", "/dashboard/omnichannel", "/dashboard/notices", "/dashboard/profile"],
     };
 
     const allowedList = allowedPrefixesByRole[userRole] || ["/dashboard"];

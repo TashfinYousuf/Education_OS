@@ -94,6 +94,12 @@ export const SCHOOL_SUBPAGE_SEO: Record<
     descEn: (name) =>
       `Upcoming academic calendars, school events, and institutional programs at ${name}.`,
   },
+  "/careers": {
+    labelEn: "Careers & Recruitment",
+    labelBn: "ক্যারিয়ার ও নিয়োগ",
+    descEn: (name) =>
+      `Current teaching and administrative career opportunities at ${name}. Apply online or submit your CV.`,
+  },
   "/gallery": {
     labelEn: "Campus Gallery",
     labelBn: "ক্যাম্পাস গ্যালারি",

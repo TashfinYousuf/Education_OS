@@ -83,6 +83,14 @@ class Permission:
     ADMISSIONS_LEADS_READ = "admissions.leads.read"
     ADMISSIONS_LEADS_MANAGE = "admissions.leads.manage"
 
+    # Multi-Tenant Recruitment & Omnichannel Workspace
+    RECRUITMENT_READ = "recruitment.read"
+    RECRUITMENT_MANAGE = "recruitment.manage"
+    RECRUITMENT_EXPORT = "recruitment.export"
+    OMNICHANNEL_READ = "omnichannel.read"
+    OMNICHANNEL_MANAGE = "omnichannel.manage"
+    OMNICHANNEL_APPROVE = "omnichannel.approve"
+
     # Platform Administration (Superadmin only)
     PLATFORM_MANAGE = "platform.manage"
 
@@ -122,6 +130,12 @@ ROLE_PERMISSIONS: Dict[str, Set[str]] = {
         Permission.WEBSITE_PUBLISH,
         Permission.ADMISSIONS_LEADS_READ,
         Permission.ADMISSIONS_LEADS_MANAGE,
+        Permission.RECRUITMENT_READ,
+        Permission.RECRUITMENT_MANAGE,
+        Permission.RECRUITMENT_EXPORT,
+        Permission.OMNICHANNEL_READ,
+        Permission.OMNICHANNEL_MANAGE,
+        Permission.OMNICHANNEL_APPROVE,
     },
     RoleEnum.ADMIN.value: {
         # Institution Admin possesses full operational authority within tenant
@@ -167,6 +181,12 @@ ROLE_PERMISSIONS: Dict[str, Set[str]] = {
         Permission.WEBSITE_PUBLISH,
         Permission.ADMISSIONS_LEADS_READ,
         Permission.ADMISSIONS_LEADS_MANAGE,
+        Permission.RECRUITMENT_READ,
+        Permission.RECRUITMENT_MANAGE,
+        Permission.RECRUITMENT_EXPORT,
+        Permission.OMNICHANNEL_READ,
+        Permission.OMNICHANNEL_MANAGE,
+        Permission.OMNICHANNEL_APPROVE,
     },
     RoleEnum.CONTENT_MANAGER.value: {
         Permission.WEBSITE_READ,
@@ -175,6 +195,9 @@ ROLE_PERMISSIONS: Dict[str, Set[str]] = {
         Permission.NOTICES_CREATE,
         Permission.ACADEMIC_READ,
         Permission.TEACHERS_READ,
+        Permission.RECRUITMENT_READ,
+        Permission.OMNICHANNEL_READ,
+        Permission.OMNICHANNEL_MANAGE,
     },
     RoleEnum.ADMISSION_OFFICER.value: {
         Permission.ADMISSIONS_LEADS_READ,
@@ -195,6 +218,8 @@ ROLE_PERMISSIONS: Dict[str, Set[str]] = {
         Permission.AUDIT_READ,
         Permission.WEBSITE_READ,
         Permission.ADMISSIONS_LEADS_READ,
+        Permission.RECRUITMENT_READ,
+        Permission.OMNICHANNEL_READ,
         Permission.NOTICES_READ,
     },
     RoleEnum.FINANCE_OFFICER.value: {

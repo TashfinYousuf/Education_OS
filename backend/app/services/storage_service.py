@@ -40,6 +40,7 @@ CATEGORY_MAX_SIZES: Dict[str, int] = {
     "website_media": 10 * 1024 * 1024,   # 10MB
     "website_gallery": 10 * 1024 * 1024, # 10MB
     "website_logo": 5 * 1024 * 1024,     # 5MB
+    "recruitment_cv": 5 * 1024 * 1024,   # 5MB strict CV limit
     "general": 10 * 1024 * 1024,         # 10MB default
 }
 
@@ -50,6 +51,7 @@ MAGIC_BYTE_SIGNATURES: Dict[str, list] = {
     "jpeg": [b"\xff\xd8\xff"],
     "webp": [b"RIFF"],
     "docx": [b"PK\x03\x04"],
+    "doc": [b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"],
     "zip": [b"PK\x03\x04"],
 }
 

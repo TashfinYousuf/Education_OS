@@ -169,8 +169,24 @@ export const PUBLIC_SCHOOL_PATHS = new Set<string>([
   "/contact",
   "/privacy",
   "/terms",
+  "/careers",
+  "/careers/submit-cv",
+  "/careers/application-success",
   "/opengraph-image",
 ]);
+
+const DYNAMIC_PUBLIC_CAREER_PATH_RE = /^\/careers\/[a-z0-9][a-z0-9-]{0,99}(?:\/apply)?$/;
+
+/**
+ * Checks whether a pathname is an explicitly approved public school route
+ * (static allowlist or verified dynamic career vacancy slug).
+ * Platform-only routes (/pricing, /dashboard, /login, etc.) always return false.
+ */
+export function isPublicSchoolPath(pathname: string): boolean {
+  if (PUBLIC_SCHOOL_PATHS.has(pathname)) return true;
+  if (DYNAMIC_PUBLIC_CAREER_PATH_RE.test(pathname)) return true;
+  return false;
+}
 
 export const INDEXABLE_SCHOOL_SITEMAP_PATHS = new Set<string>([
   "/",
@@ -190,6 +206,7 @@ export const INDEXABLE_SCHOOL_SITEMAP_PATHS = new Set<string>([
   "/gallery",
   "/teachers",
   "/contact",
+  "/careers",
   "/privacy",
   "/terms",
 ]);
@@ -341,7 +358,7 @@ export function evaluateDomainRoutingDecision(
   if (
     resolved.website_slug &&
     (resolved.website_published || hasPreviewToken) &&
-    PUBLIC_SCHOOL_PATHS.has(pathname)
+    isPublicSchoolPath(pathname)
   ) {
     const rewritePath =
       pathname === "/"
