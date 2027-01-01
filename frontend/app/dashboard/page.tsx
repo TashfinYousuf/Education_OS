@@ -206,9 +206,14 @@ export default function DashboardOverviewPage() {
       setUserName(name);
     });
 
-    // Hydrate metrics from session cache immediately to eliminate zero-flicker on refresh
+    const tenantScope = localStorage.getItem("tenant_id") || "global";
+    const workspaceScope = localStorage.getItem("active_workspace_id") || "default";
+    const userScope = localStorage.getItem("user_id") || role;
+    const metricsCacheKey = `educationos_dashboard_metrics_cache_${tenantScope}_${workspaceScope}_${userScope}`;
+
+    // Hydrate metrics from tenant+user scoped session cache to eliminate zero-flicker on refresh
     try {
-      const cached = sessionStorage.getItem("educationos_dashboard_metrics_cache");
+      const cached = sessionStorage.getItem(metricsCacheKey);
       if (cached) {
         const parsed = JSON.parse(cached);
         if (parsed && typeof parsed.total_students === "number") {
@@ -231,7 +236,7 @@ export default function DashboardOverviewPage() {
           if (metRes.data) {
             setMetrics(metRes.data);
             setMetricsLoaded(true);
-            try { sessionStorage.setItem("educationos_dashboard_metrics_cache", JSON.stringify(metRes.data)); } catch {}
+            try { sessionStorage.setItem(metricsCacheKey, JSON.stringify(metRes.data)); } catch {}
           }
           if (kpiRes.data) setKpiData(kpiRes.data);
           if (workRes.data) setTeacherWorkload(workRes.data);
@@ -244,7 +249,7 @@ export default function DashboardOverviewPage() {
           if (metRes.data) {
             setMetrics(metRes.data);
             setMetricsLoaded(true);
-            try { sessionStorage.setItem("educationos_dashboard_metrics_cache", JSON.stringify(metRes.data)); } catch {}
+            try { sessionStorage.setItem(metricsCacheKey, JSON.stringify(metRes.data)); } catch {}
           }
           if (kpiRes.data) setKpiData(kpiRes.data);
           if (metRes.isOffline || kpiRes.isOffline) setIsOfflineMode(true);

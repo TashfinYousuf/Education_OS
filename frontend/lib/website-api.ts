@@ -462,9 +462,11 @@ const BOOTSTRAP_L1_FRESH_MS = 60_000;
 const BOOTSTRAP_L1_STALE_MS = 30 * 60_000;
 const BOOTSTRAP_L1_MAX = 100;
 const bootstrapL1Cache = new Map<string, { data: PublicSiteBootstrap; fetchedAt: number }>();
+const inFlightBootstrap = new Map<string, Promise<PublicSiteBootstrap | null>>();
 
 export function clearBootstrapSnapshotCache(): void {
   bootstrapL1Cache.clear();
+  inFlightBootstrap.clear();
 }
 
 export async function fetchPublicBootstrap(
@@ -472,53 +474,77 @@ export async function fetchPublicBootstrap(
   previewToken?: string | null
 ): Promise<PublicSiteBootstrap | null> {
   const cleanSlug = String(slug || "").trim().toLowerCase();
-  const cached = !previewToken ? bootstrapL1Cache.get(cleanSlug) : undefined;
+  const isPreview = Boolean(previewToken);
+  const cached = !isPreview ? bootstrapL1Cache.get(cleanSlug) : undefined;
   if (cached && Date.now() - cached.fetchedAt < BOOTSTRAP_L1_FRESH_MS) {
     return cached.data;
   }
 
-  const params = new URLSearchParams({ slug });
-  if (previewToken) params.set("preview_token", previewToken);
-  try {
-    const live = await fetchPublicJson<PublicSiteBootstrap>(
-      `/api/v1/public/site/bootstrap?${params.toString()}`
-    );
-    if (!previewToken) {
-      if (live && live.slug?.toLowerCase() === cleanSlug) {
-        if (bootstrapL1Cache.size >= BOOTSTRAP_L1_MAX) {
-          const oldest = bootstrapL1Cache.keys().next().value;
-          if (oldest) bootstrapL1Cache.delete(oldest);
-        }
-        bootstrapL1Cache.set(cleanSlug, { data: live, fetchedAt: Date.now() });
-      } else if (live === null) {
-        bootstrapL1Cache.delete(cleanSlug);
-      }
+  // Deduplicate concurrent SSR calls (generateViewport, generateMetadata, layout, page)
+  // strictly per normalized tenant slug, never sharing preview requests.
+  if (!isPreview) {
+    const existing = inFlightBootstrap.get(cleanSlug);
+    if (existing) {
+      return existing;
     }
-    return live;
-  } catch (err) {
-    if (
-      !previewToken &&
-      err instanceof PublicSiteFetchError &&
-      err.status >= 500
-    ) {
-      if (cached && Date.now() - cached.fetchedAt < BOOTSTRAP_L1_STALE_MS) {
-        return cached.data;
-      }
-      const edgeKey = encodeSiteSnapshotKey(cleanSlug);
-      if (edgeKey && process.env.EDGE_CONFIG) {
-        const snap = await readEdgeConfigItem<PublicSiteBootstrap>(edgeKey);
-        if (
-          snap.found &&
-          snap.value &&
-          !snap.value.is_preview &&
-          snap.value.slug?.toLowerCase() === cleanSlug
-        ) {
-          return snap.value;
-        }
-      }
-    }
-    throw err;
   }
+
+  const execute = async (): Promise<PublicSiteBootstrap | null> => {
+    const params = new URLSearchParams({ slug });
+    if (previewToken) params.set("preview_token", previewToken);
+    try {
+      const live = await fetchPublicJson<PublicSiteBootstrap>(
+        `/api/v1/public/site/bootstrap?${params.toString()}`
+      );
+      if (!isPreview) {
+        if (live && live.slug?.toLowerCase() === cleanSlug) {
+          if (bootstrapL1Cache.size >= BOOTSTRAP_L1_MAX) {
+            const oldest = bootstrapL1Cache.keys().next().value;
+            if (oldest) bootstrapL1Cache.delete(oldest);
+          }
+          bootstrapL1Cache.set(cleanSlug, { data: live, fetchedAt: Date.now() });
+        } else if (live === null) {
+          bootstrapL1Cache.delete(cleanSlug);
+        }
+      }
+      return live;
+    } catch (err) {
+      if (
+        !isPreview &&
+        err instanceof PublicSiteFetchError &&
+        err.status >= 500
+      ) {
+        if (cached && Date.now() - cached.fetchedAt < BOOTSTRAP_L1_STALE_MS) {
+          return cached.data;
+        }
+        const edgeKey = encodeSiteSnapshotKey(cleanSlug);
+        if (edgeKey && process.env.EDGE_CONFIG) {
+          const snap = await readEdgeConfigItem<PublicSiteBootstrap>(edgeKey);
+          if (
+            snap.found &&
+            snap.value &&
+            !snap.value.is_preview &&
+            snap.value.slug?.toLowerCase() === cleanSlug
+          ) {
+            return snap.value;
+          }
+        }
+      }
+      throw err;
+    }
+  };
+
+  if (isPreview) {
+    return execute();
+  }
+
+  const promise = execute().finally(() => {
+    if (inFlightBootstrap.get(cleanSlug) === promise) {
+      inFlightBootstrap.delete(cleanSlug);
+    }
+  });
+  inFlightBootstrap.set(cleanSlug, promise);
+  return promise;
 }
 
 export async function fetchPublicNotices(

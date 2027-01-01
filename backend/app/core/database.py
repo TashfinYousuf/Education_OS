@@ -33,14 +33,23 @@ def normalize_database_url(url: str) -> str:
 DATABASE_URL = normalize_database_url(settings.DATABASE_URL)
 
 # Create the SQLAlchemy engine with connection pool hardening
+# Sized for multi-worker constrained containers (e.g. Render 512MB with 2 workers)
+# and configurable via environment variables without code changes.
+def _int_env(name: str, default: int, minimum: int = 1) -> int:
+    try:
+        return max(minimum, int(os.getenv(name, str(default))))
+    except (TypeError, ValueError):
+        return default
+
+
 engine_kwargs = {"pool_pre_ping": True}
 if "sqlite" not in str(DATABASE_URL).lower():
     engine_kwargs.update({
-        "pool_size": 10,
-        "pool_recycle": 300,
-        "max_overflow": 20,
-        "pool_timeout": 10,
-        "connect_args": {"connect_timeout": 5},
+        "pool_size": _int_env("DB_POOL_SIZE", 5),
+        "pool_recycle": _int_env("DB_POOL_RECYCLE", 300, minimum=30),
+        "max_overflow": _int_env("DB_MAX_OVERFLOW", 10, minimum=0),
+        "pool_timeout": _int_env("DB_POOL_TIMEOUT", 5),
+        "connect_args": {"connect_timeout": _int_env("DB_CONNECT_TIMEOUT", 5)},
     })
 else:
     from sqlalchemy.pool import StaticPool
