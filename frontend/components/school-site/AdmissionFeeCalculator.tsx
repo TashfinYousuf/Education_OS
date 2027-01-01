@@ -1,9 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Calculator, CheckCircle2, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { Calculator, CheckCircle2, Loader2, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { useLanguage } from "@/components/providers";
-import { resolveApiUrl } from "@/lib/api-client";
+import {
+  fetchPublicAdmissionOptions,
+  fetchPublicAdmissionQuote,
+} from "@/lib/public-admissions-api";
 import type { PublicSiteBootstrap } from "@/lib/website-api";
 
 type SessionOption = {
@@ -54,40 +57,41 @@ export default function AdmissionFeeCalculator({ site }: { site: PublicSiteBoots
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [quote, setQuote] = useState<FeeQuote | null>(null);
-  const [optionsError, setOptionsError] = useState("");
+  const [optionsError, setOptionsError] = useState<{ kind: "timeout" | "unavailable"; message: string } | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [optionsReloadKey, setOptionsReloadKey] = useState(0);
+  const [quoteReloadKey, setQuoteReloadKey] = useState(0);
 
   useEffect(() => {
-    let cancelled = false;
-    const qs = site.slug ? `?slug=${encodeURIComponent(site.slug)}` : "";
-    fetch(resolveApiUrl(`/api/v1/public/site/admissions/options${qs}`), {
-      method: "GET",
-      cache: "default",
-      headers: { Accept: "application/json" },
+    const controller = new AbortController();
+    setLoadingOptions(true);
+    setOptionsError(null);
+    fetchPublicAdmissionOptions(site.slug, {
+      signal: controller.signal,
+      timeoutMs: 8000,
+      maxRetries: 2,
     })
-      .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
-      .then(({ ok, data }) => {
-        if (cancelled) return;
-        if (!ok) {
-          setOptionsError(data?.detail || "Unable to load admission fee options.");
+      .then((outcome) => {
+        if (controller.signal.aborted || outcome.status === "aborted") return;
+        if (outcome.status === "timeout" || outcome.status === "unavailable") {
+          setOptionsError({ kind: outcome.status, message: outcome.error });
+          setSessions([]);
           return;
         }
-        const list = Array.isArray(data?.sessions) ? (data.sessions as SessionOption[]) : [];
+        const list = outcome.data.sessions;
         setSessions(list);
         if (list.length > 0) {
           setSessionId(list[0].id);
           setSelectedClass(list[0].classes[0] || "");
         }
       })
-      .catch(() => {
-        if (!cancelled) setOptionsError(isBn ? "ফি তথ্য লোড করা যায়নি।" : "Unable to load fee calculator options.");
-      })
       .finally(() => {
-        if (!cancelled) setLoadingOptions(false);
+        if (!controller.signal.aborted) setLoadingOptions(false);
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [site.slug, isBn]);
+  }, [site.slug, optionsReloadKey]);
 
   const activeSession = sessions.find((s) => s.id === sessionId);
   const classes = activeSession?.classes || [];
@@ -95,37 +99,42 @@ export default function AdmissionFeeCalculator({ site }: { site: PublicSiteBoots
   useEffect(() => {
     if (!sessionId || !selectedClass) {
       setQuote(null);
+      setQuoteError(null);
       return;
     }
-    let cancelled = false;
+    const controller = new AbortController();
     setLoadingQuote(true);
-    const qs = new URLSearchParams({
-      session_id: sessionId,
-      class_name: selectedClass,
-      medium,
-      channel,
-      ...(site.slug ? { slug: site.slug } : {}),
-    });
-    fetch(resolveApiUrl(`/api/v1/public/site/admissions/quote?${qs.toString()}`), {
-      method: "GET",
-      cache: "default",
-      headers: { Accept: "application/json" },
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (cancelled) return;
-        setQuote(data?.configured && data?.quote ? (data.quote as FeeQuote) : null);
-      })
-      .catch(() => {
-        if (!cancelled) setQuote(null);
+    setQuoteError(null);
+    fetchPublicAdmissionQuote(
+      {
+        slug: site.slug,
+        sessionId,
+        className: selectedClass,
+        medium,
+        channel,
+      },
+      { signal: controller.signal, timeoutMs: 8000, maxRetries: 2 }
+    )
+      .then((outcome) => {
+        if (controller.signal.aborted || outcome.status === "aborted") return;
+        if (outcome.status === "ok") {
+          setQuote(outcome.data.quote ?? null);
+          setQuoteError(null);
+        } else if (outcome.status === "empty") {
+          setQuote(null);
+          setQuoteError(null);
+        } else {
+          setQuote(null);
+          setQuoteError(outcome.error);
+        }
       })
       .finally(() => {
-        if (!cancelled) setLoadingQuote(false);
+        if (!controller.signal.aborted) setLoadingQuote(false);
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [sessionId, selectedClass, medium, channel, site.slug]);
+  }, [sessionId, selectedClass, medium, channel, site.slug, quoteReloadKey]);
 
   if (loadingOptions) {
     return (
@@ -136,7 +145,35 @@ export default function AdmissionFeeCalculator({ site }: { site: PublicSiteBoots
     );
   }
 
-  if (optionsError || sessions.length === 0) {
+  if (optionsError) {
+    return (
+      <div
+        role="alert"
+        className="rounded-3xl border border-amber-200 dark:border-amber-800/60 bg-white dark:bg-[#152036] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-700 dark:text-slate-200"
+      >
+        <div className="space-y-1 text-center sm:text-left">
+          <p className="font-bold text-[#173B67] dark:text-white">
+            {optionsError.kind === "timeout"
+              ? (isBn ? "ফি ক্যালকুলেটর সাড়া দিতে সময় নিচ্ছে" : "Fee calculator timed out")
+              : (isBn ? "লাইভ ফি ক্যালকুলেটর সাময়িকভাবে অনুপলব্ধ" : "Live fee calculator temporarily unavailable")}
+          </p>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            {isBn ? "সার্ভার প্রস্তুত হতে কয়েক সেকেন্ড লাগতে পারে। আবার চেষ্টা করুন।" : optionsError.message}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setOptionsReloadKey((k) => k + 1)}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#173B67] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#102c4e] shrink-0"
+        >
+          <RefreshCw size={14} />
+          <span>{isBn ? "আবার চেষ্টা করুন" : "Retry"}</span>
+        </button>
+      </div>
+    );
+  }
+
+  if (sessions.length === 0) {
     return null;
   }
 
@@ -278,6 +315,20 @@ export default function AdmissionFeeCalculator({ site }: { site: PublicSiteBoots
             <div className="py-12 flex items-center justify-center gap-2 text-sm text-slate-600 dark:text-slate-300">
               <Loader2 size={18} className="animate-spin text-[#477C68]" />
               <span>{isBn ? "হিসাব করা হচ্ছে..." : "Calculating official fee breakdown..."}</span>
+            </div>
+          ) : quoteError ? (
+            <div role="alert" className="py-10 text-center space-y-3 text-sm text-slate-600 dark:text-slate-300">
+              <p className="font-semibold text-amber-800 dark:text-amber-300">
+                {isBn ? "ফি হিসাব সাময়িকভাবে লোড করা যায়নি।" : quoteError}
+              </p>
+              <button
+                type="button"
+                onClick={() => setQuoteReloadKey((k) => k + 1)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#173B67] px-4 py-2 text-xs font-bold text-white"
+              >
+                <RefreshCw size={13} />
+                <span>{isBn ? "আবার চেষ্টা করুন" : "Retry calculation"}</span>
+              </button>
             </div>
           ) : !quote ? (
             <div className="py-10 text-center space-y-2 text-sm text-slate-600 dark:text-slate-300">

@@ -40,9 +40,14 @@ export interface ApiResponse<T = any> {
   isOffline?: boolean;
 }
 
-// Concurrency control for token refreshing
+// Concurrency control for token refreshing & tenant-scoped GET deduplication
 let isRefreshing = false;
 let refreshSubscribers: Array<(token: string) => void> = [];
+const inFlightSafeGet = new Map<string, Promise<{ data: unknown; isOffline: boolean }>>();
+
+export function clearClientRequestCaches() {
+  inFlightSafeGet.clear();
+}
 
 function subscribeTokenRefresh(cb: (token: string) => void) {
   refreshSubscribers.push(cb);
@@ -151,6 +156,16 @@ export function clearSession() {
   Object.keys(localStorage)
     .filter((k) => k.startsWith("institution:") || k.startsWith("EducationOS_cache_"))
     .forEach((k) => localStorage.removeItem(k));
+  try {
+    if (typeof sessionStorage !== "undefined") {
+      Object.keys(sessionStorage)
+        .filter((k) => k.startsWith("educationos_dashboard_metrics_cache"))
+        .forEach((k) => sessionStorage.removeItem(k));
+    }
+  } catch {
+    // Ignore sessionStorage errors in restricted environments
+  }
+  inFlightSafeGet.clear();
   window.dispatchEvent(new Event("auth-changed"));
 }
 
@@ -186,7 +201,7 @@ export async function performLogout(): Promise<void> {
 export type WakeProbeResult = {
   ready: boolean;
   status?: number;
-  reason?: "timeout" | "network" | "not_ready" | "cors";
+  reason?: "timeout" | "network" | "not_ready" | "cors" | "aborted";
 };
 
 /**
@@ -196,23 +211,30 @@ export type WakeProbeResult = {
 export async function wakeBackendIfIdle(opts?: {
   maxWaitMs?: number;
   probeTimeoutMs?: number;
-  onAttempt?: (attempt: number) => void;
+  signal?: AbortSignal;
+  onAttempt?: (attempt: number, elapsedMs: number) => void;
 }): Promise<WakeProbeResult> {
-  const maxWaitMs = opts?.maxWaitMs ?? 45000;
+  const maxWaitMs = opts?.maxWaitMs ?? 60000;
   const probeTimeoutMs = opts?.probeTimeoutMs ?? 12000;
-  const deadline = Date.now() + maxWaitMs;
+  const startedAt = Date.now();
+  const deadline = startedAt + maxWaitMs;
   let attempt = 0;
   let backoffMs = 1500;
   let lastReason: WakeProbeResult["reason"] = "network";
   let lastStatus: number | undefined;
 
   while (Date.now() < deadline) {
+    if (opts?.signal?.aborted) {
+      return { ready: false, reason: "aborted" };
+    }
     attempt += 1;
-    opts?.onAttempt?.(attempt);
+    opts?.onAttempt?.(attempt, Date.now() - startedAt);
     const remaining = deadline - Date.now();
     if (remaining <= 0) break;
 
     const controller = new AbortController();
+    const onCallerAbort = () => controller.abort();
+    opts?.signal?.addEventListener("abort", onCallerAbort, { once: true });
     const timer = setTimeout(() => controller.abort(), Math.min(probeTimeoutMs, remaining));
     try {
       const res = await fetch(resolveApiUrl("/readyz"), {
@@ -221,6 +243,7 @@ export async function wakeBackendIfIdle(opts?: {
         signal: controller.signal,
       });
       clearTimeout(timer);
+      opts?.signal?.removeEventListener("abort", onCallerAbort);
       lastStatus = res.status;
 
       if (res.ok) {
@@ -244,6 +267,10 @@ export async function wakeBackendIfIdle(opts?: {
       }
     } catch (err: unknown) {
       clearTimeout(timer);
+      opts?.signal?.removeEventListener("abort", onCallerAbort);
+      if (opts?.signal?.aborted) {
+        return { ready: false, reason: "aborted" };
+      }
       if (err instanceof Error && err.name === "AbortError") {
         lastReason = "timeout";
       } else {
@@ -399,42 +426,70 @@ export async function safeFetch<T>(
 
   // Sensitive operational paths must not be persisted into browser localStorage
   const isSensitive = /\/(finance|guardians|audit|settings|approvals)\b/i.test(sanitizedPath);
+  const isDeduplicableGet =
+    (!options.method || options.method.toUpperCase() === "GET") && !options.signal;
 
-  try {
-    const res = await fetchWithTenant(url, {
-      ...options,
-      cache: "no-store",
-    });
-
-    if (res.ok) {
-      const freshData = await res.json();
-      if ((!options.method || options.method.toUpperCase() === "GET") && !isSensitive) {
-        try {
-          if (typeof window !== "undefined") {
-            localStorage.setItem(cacheKey, JSON.stringify(freshData));
-          }
-        } catch {
-          // Ignore quota errors
-        }
-      }
-      return { data: freshData as T, isOffline: false };
+  if (isDeduplicableGet) {
+    const existing = inFlightSafeGet.get(cacheKey);
+    if (existing) {
+      return existing as Promise<{ data: T | null; isOffline: boolean }>;
     }
-
-    throw new Error(`HTTP_${res.status}`);
-  } catch (err) {
-    const isPhysicallyOffline = typeof navigator !== "undefined" && navigator.onLine === false;
-    if (typeof window !== "undefined" && !isSensitive) {
-      const cached = localStorage.getItem(cacheKey);
-      if (cached) {
-        try {
-          return { data: JSON.parse(cached) as T, isOffline: isPhysicallyOffline };
-        } catch {
-          // Parsing error fallback
-        }
-      }
-    }
-    return { data: null, isOffline: isPhysicallyOffline };
   }
+
+  const run = async (): Promise<{ data: T | null; isOffline: boolean }> => {
+    try {
+      const res = await fetchWithTenant(url, {
+        ...options,
+        cache: "no-store",
+      });
+
+      if (res.ok) {
+        const freshData = await res.json();
+        if ((!options.method || options.method.toUpperCase() === "GET") && !isSensitive) {
+          try {
+            if (typeof window !== "undefined") {
+              // Confirm tenant/user did not switch while the request was in flight
+              const currentTenant = localStorage.getItem("tenant_id") || "global";
+              const currentUser = localStorage.getItem("user_id");
+              if (currentTenant === tenantId && currentUser === userId) {
+                localStorage.setItem(cacheKey, JSON.stringify(freshData));
+              }
+            }
+          } catch {
+            // Ignore quota errors
+          }
+        }
+        return { data: freshData as T, isOffline: false };
+      }
+
+      throw new Error(`HTTP_${res.status}`);
+    } catch {
+      const isPhysicallyOffline = typeof navigator !== "undefined" && navigator.onLine === false;
+      if (typeof window !== "undefined" && !isSensitive) {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          try {
+            return { data: JSON.parse(cached) as T, isOffline: isPhysicallyOffline };
+          } catch {
+            // Parsing error fallback
+          }
+        }
+      }
+      return { data: null, isOffline: isPhysicallyOffline };
+    }
+  };
+
+  if (!isDeduplicableGet) {
+    return run();
+  }
+
+  const promise = run().finally(() => {
+    if (inFlightSafeGet.get(cacheKey) === promise) {
+      inFlightSafeGet.delete(cacheKey);
+    }
+  });
+  inFlightSafeGet.set(cacheKey, promise);
+  return promise;
 }
 
 /**

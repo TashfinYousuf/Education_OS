@@ -96,10 +96,13 @@ async function postAuth(
 
     onStatus?.("Connecting to authentication server (waking from idle if needed)...");
     const wake = await wakeBackendIfIdle({
-      maxWaitMs: 45000,
+      maxWaitMs: 60000,
       probeTimeoutMs: 12000,
-      onAttempt: (n) => {
-        if (n > 1) onStatus?.(`Server is starting from idle (check ${n})...`);
+      onAttempt: (n, elapsedMs) => {
+        if (n > 1) {
+          const secs = Math.max(1, Math.round(elapsedMs / 1000));
+          onStatus?.(`Server is waking from idle (check ${n}, ${secs}s elapsed)...`);
+        }
       },
     });
     onStatus?.(null);

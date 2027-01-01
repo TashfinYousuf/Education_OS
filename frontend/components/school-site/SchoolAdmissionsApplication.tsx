@@ -2,9 +2,13 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, Loader2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { useLanguage } from "@/components/providers";
 import { resolveApiUrl } from "@/lib/api-client";
+import {
+  fetchPublicAdmissionOptions,
+  fetchPublicAdmissionQuote,
+} from "@/lib/public-admissions-api";
 import { buildWhatsAppHref, trackSchoolConversion } from "@/lib/website-api";
 import type { PublicSiteBootstrap } from "@/lib/website-api";
 import { useSchoolSiteContext } from "@/components/school-site/SchoolSiteContext";
@@ -141,10 +145,15 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
   const [form, setForm] = useState<ApplicationForm>(emptyForm);
   const [step, setStep] = useState(0);
   const [loadingOptions, setLoadingOptions] = useState(true);
+  const [optionsLoadError, setOptionsLoadError] = useState<{ kind: "timeout" | "unavailable"; message: string } | null>(null);
+  const [optionsReloadKey, setOptionsReloadKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<ApplyResult | null>(null);
   const [liveQuote, setLiveQuote] = useState<FeeQuote | null>(null);
+  const [loadingQuote, setLoadingQuote] = useState(false);
+  const [quoteLoadError, setQuoteLoadError] = useState<string | null>(null);
+  const [quoteReloadKey, setQuoteReloadKey] = useState(0);
   const [manualChannel, setManualChannel] = useState("bKash");
   const [manualSender, setManualSender] = useState("");
   const [manualTxId, setManualTxId] = useState("");
@@ -164,77 +173,97 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
     : ["Student & Class", "Guardian Details", "Address & Education", "Review & Submit"];
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    setLoadingOptions(true);
+    setOptionsLoadError(null);
     async function loadOptions() {
-      try {
-        const qs = site.slug ? `?slug=${encodeURIComponent(site.slug)}` : "";
-        const response = await fetch(resolveApiUrl(`/api/v1/public/site/admissions/options${qs}`), {
-          method: "GET",
-          cache: "default",
-          headers: { Accept: "application/json" },
+      const outcome = await fetchPublicAdmissionOptions(site.slug, {
+        signal: controller.signal,
+        timeoutMs: 8000,
+        maxRetries: 2,
+      });
+      if (controller.signal.aborted || outcome.status === "aborted") return;
+
+      if (outcome.status === "timeout" || outcome.status === "unavailable") {
+        setOptionsLoadError({
+          kind: outcome.status,
+          message: outcome.error,
         });
-        const data = await response.json().catch(() => null);
-        if (!response.ok) throw new Error(data?.detail || "Admission options are temporarily unavailable.");
-        if (cancelled) return;
-        const available = Array.isArray(data?.sessions) ? data.sessions as AdmissionSessionOption[] : [];
-        setSessions(available);
-        setApplicationEnabled(Boolean(data?.application_enabled));
-        if (available.length) {
-          const qpSession = searchParams.get("session");
-          const qpClass = searchParams.get("class");
-          const qpMedium = searchParams.get("medium");
-          const matchedSession = available.find((s) => s.id === qpSession) || available[0];
-          const matchedClass =
-            qpClass && matchedSession.classes.includes(qpClass)
-              ? qpClass
-              : matchedSession.classes[0] || "";
-          const matchedMedium =
-            qpMedium === "English" || qpMedium === "Bangla" ? qpMedium : "Bangla";
-          setForm((current) => ({
-            ...current,
-            session_id: matchedSession.id,
-            class_name: matchedClass,
-            medium: matchedMedium,
-          }));
-        }
-      } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Unable to load admission sessions.");
-      } finally {
-        if (!cancelled) setLoadingOptions(false);
+        setSessions([]);
+        setApplicationEnabled(false);
+        setLoadingOptions(false);
+        return;
       }
+
+      const available = outcome.data.sessions;
+      setSessions(available);
+      setApplicationEnabled(outcome.data.application_enabled);
+      if (available.length) {
+        const qpSession = searchParams.get("session");
+        const qpClass = searchParams.get("class");
+        const qpMedium = searchParams.get("medium");
+        const matchedSession = available.find((s) => s.id === qpSession) || available[0];
+        const matchedClass =
+          qpClass && matchedSession.classes.includes(qpClass)
+            ? qpClass
+            : matchedSession.classes[0] || "";
+        const matchedMedium =
+          qpMedium === "English" || qpMedium === "Bangla" ? qpMedium : "Bangla";
+        setForm((current) => ({
+          ...current,
+          session_id: matchedSession.id,
+          class_name: matchedClass,
+          medium: matchedMedium,
+        }));
+      }
+      setLoadingOptions(false);
     }
     void loadOptions();
-    return () => { cancelled = true; };
-  }, []);
+    return () => {
+      controller.abort();
+    };
+  }, [site.slug, optionsReloadKey, searchParams]);
 
   useEffect(() => {
     if (!form.session_id || !form.class_name) {
       setLiveQuote(null);
+      setQuoteLoadError(null);
+      setLoadingQuote(false);
       return;
     }
-    let cancelled = false;
-    const qs = new URLSearchParams({
-      session_id: form.session_id,
-      class_name: form.class_name,
-      medium: form.medium,
-      channel: "ONLINE",
-      ...(site.slug ? { slug: site.slug } : {}),
-    });
-    fetch(resolveApiUrl(`/api/v1/public/site/admissions/quote?${qs.toString()}`), {
-      method: "GET",
-      cache: "default",
-      headers: { Accept: "application/json" },
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (cancelled) return;
-        setLiveQuote(data?.configured && data?.quote ? (data.quote as FeeQuote) : null);
+    const controller = new AbortController();
+    setLoadingQuote(true);
+    setQuoteLoadError(null);
+    fetchPublicAdmissionQuote(
+      {
+        slug: site.slug,
+        sessionId: form.session_id,
+        className: form.class_name,
+        medium: form.medium,
+        channel: "ONLINE",
+      },
+      { signal: controller.signal, timeoutMs: 8000, maxRetries: 2 }
+    )
+      .then((outcome) => {
+        if (controller.signal.aborted || outcome.status === "aborted") return;
+        if (outcome.status === "ok") {
+          setLiveQuote(outcome.data.quote ?? null);
+          setQuoteLoadError(null);
+        } else if (outcome.status === "empty") {
+          setLiveQuote(null);
+          setQuoteLoadError(null);
+        } else {
+          setLiveQuote(null);
+          setQuoteLoadError(outcome.error);
+        }
       })
-      .catch(() => {
-        if (!cancelled) setLiveQuote(null);
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingQuote(false);
       });
-    return () => { cancelled = true; };
-  }, [form.session_id, form.class_name, form.medium]);
+    return () => {
+      controller.abort();
+    };
+  }, [form.session_id, form.class_name, form.medium, site.slug, quoteReloadKey]);
 
   const update = <K extends keyof ApplicationForm>(key: K, value: ApplicationForm[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -503,6 +532,38 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
     return <div className="mx-auto flex min-h-[50vh] max-w-3xl items-center justify-center gap-3 px-4 text-sm text-slate-600"><Loader2 className="animate-spin" />{isBn ? "ভর্তি সেশনের তথ্য লোড হচ্ছে..." : "Loading available admission sessions..."}</div>;
   }
 
+  if (optionsLoadError) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
+        <section role="alert" className="rounded-3xl border border-amber-200 bg-white p-8 text-center shadow-sm">
+          <RefreshCw className="mx-auto mb-4 text-amber-600" size={36} />
+          <h1 className="text-2xl font-bold text-[#173B67]">
+            {optionsLoadError.kind === "timeout"
+              ? (isBn ? "সার্ভার সাড়া দিতে সময় নিচ্ছে" : "Admissions service timed out")
+              : (isBn ? "ভর্তি সেবা সাময়িকভাবে অনুপলব্ধ" : "Admissions service temporarily unavailable")}
+          </h1>
+          <p className="mt-3 text-sm leading-7 text-slate-600">
+            {isBn
+              ? "ভর্তি সেশনের তথ্য লোড করা যায়নি। কয়েক সেকেন্ড পর আবার চেষ্টা করুন অথবা স্কুল অফিসে যোগাযোগ করুন।"
+              : optionsLoadError.message}
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => setOptionsReloadKey((k) => k + 1)}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#173B67] px-5 py-3 text-sm font-bold text-white hover:bg-[#102c4e]"
+            >
+              <RefreshCw size={15} />
+              {isBn ? "আবার চেষ্টা করুন" : "Retry loading sessions"}
+            </button>
+            {helpPhone && <a href={`tel:${helpPhone}`} className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700">{helpPhone}</a>}
+            {helpWhatsapp && <a href={helpWhatsapp} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700">WhatsApp</a>}
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   if (!applicationEnabled || sessions.length === 0) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
@@ -546,6 +607,25 @@ export default function SchoolAdmissionsApplication({ site }: { site: PublicSite
               <label><span className={labelClass}>{isBn ? "ভর্তি সেশন *" : "Admission session *"}</span><select className={fieldClass} value={form.session_id} onChange={(e) => { const s = sessions.find((item) => item.id === e.target.value); setForm((v) => ({ ...v, session_id: e.target.value, class_name: s?.classes[0] || "" })); }}>{sessions.map((s) => <option key={s.id} value={s.id}>{s.session_name} ({s.academic_year})</option>)}</select></label>
               <label><span className={labelClass}>{isBn ? "ভর্তি ইচ্ছুক শ্রেণি *" : "Applying for class *"}</span><select className={fieldClass} value={form.class_name} onChange={(e) => update("class_name", e.target.value)}>{classes.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
               <label><span className={labelClass}>{isBn ? "মাধ্যম *" : "Medium *"}</span><select className={fieldClass} value={form.medium} onChange={(e) => update("medium", e.target.value as ApplicationForm["medium"])}><option value="Bangla">{isBn ? "বাংলা মাধ্যম" : "Bangla Medium"}</option><option value="English">{isBn ? "ইংরেজি মাধ্যম" : "English Version"}</option></select></label>
+              {loadingQuote && (
+                <div className="sm:col-span-2 flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+                  <Loader2 className="animate-spin text-[#477C68]" size={14} />
+                  <span>{isBn ? "লাইভ ফি হিসাব লোড হচ্ছে..." : "Loading official fee quote..."}</span>
+                </div>
+              )}
+              {!loadingQuote && quoteLoadError && (
+                <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                  <span>{isBn ? "লাইভ ফি হিসাব লোড করা যায়নি। আবেদন চালিয়ে যেতে পারেন বা আবার চেষ্টা করুন।" : "Live fee preview is temporarily unavailable. You may retry or continue your application."}</span>
+                  <button
+                    type="button"
+                    onClick={() => setQuoteReloadKey((k) => k + 1)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-bold text-amber-900"
+                  >
+                    <RefreshCw size={12} />
+                    {isBn ? "আবার চেষ্টা" : "Retry"}
+                  </button>
+                </div>
+              )}
               {liveQuote && (
                 <div className="sm:col-span-2 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">

@@ -336,20 +336,27 @@ def health_db(db: Session = Depends(get_db)):
 @app.get("/healthz", status_code=status.HTTP_200_OK, tags=["Infrastructure"])
 def healthcheck():
     """Authoritative Health Check for Docker & Load Balancers"""
+    # Bounded tightly under Render's 5-second health check timeout: uses a
+    # short PostgreSQL statement_timeout and context-managed connection so
+    # transient DB contention never leaks a session or triggers false restarts.
+    # Use /livez for pure process liveness and /readyz for strict 503 readiness.
     db_status = "healthy"
+    start = time.time()
     try:
-        db = SessionLocal()
-        db.execute(text("SELECT 1"))
-        db.close()
+        with engine.connect() as conn:
+            if conn.engine.dialect.name == "postgresql":
+                conn.execute(text("SET LOCAL statement_timeout = 1500"))
+            conn.execute(text("SELECT 1"))
     except Exception as e:
         logger = logging.getLogger("educationos.health")
-        logger.warning("Healthcheck DB probe failed: %s", str(e).splitlines()[0])
+        logger.warning("Healthcheck DB probe failed: %s", str(e).splitlines()[0][:120])
         db_status = "unhealthy"
 
     return {
         "status": "online",
         "service": "EducationOS Core API",
         "database": db_status,
+        "latency_ms": round((time.time() - start) * 1000, 2),
     }
 
 
@@ -363,8 +370,10 @@ def api_v1_health():
     db_status = "healthy"
     pool_info = {}
     try:
-        db = SessionLocal()
-        db.execute(text("SELECT 1"))
+        with engine.connect() as conn:
+            if conn.engine.dialect.name == "postgresql":
+                conn.execute(text("SET LOCAL statement_timeout = 2000"))
+            conn.execute(text("SELECT 1"))
         pool = engine.pool
         pool_info = {
             "size": pool.size() if hasattr(pool, "size") else 1,
@@ -372,10 +381,9 @@ def api_v1_health():
             "checkedout": pool.checkedout() if hasattr(pool, "checkedout") else 0,
             "overflow": pool.overflow() if hasattr(pool, "overflow") else 0,
         }
-        db.close()
     except Exception as e:
         logger = logging.getLogger("educationos.health")
-        logger.warning("Diagnostics DB probe failed: %s", str(e).splitlines()[0])
+        logger.warning("Diagnostics DB probe failed: %s", str(e).splitlines()[0][:120])
         db_status = "unhealthy"
 
     comms_health = {}

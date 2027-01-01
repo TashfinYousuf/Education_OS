@@ -942,7 +942,7 @@ def get_public_site_academics(
             default=[],
             label="public_site.academics.grades",
             tenant_id=str(tenant_id),
-            degraded=degraded,
+            failures=degraded,
         )
         subjects = optional_query(
             db,
@@ -950,7 +950,7 @@ def get_public_site_academics(
             default=[],
             label="public_site.academics.subjects",
             tenant_id=str(tenant_id),
-            degraded=degraded,
+            failures=degraded,
         )
         subj_by_grade: Dict[str, List[Dict[str, Any]]] = {}
         for s in subjects:
@@ -985,7 +985,7 @@ def get_public_site_academics(
         default=[],
         label="public_site.academics.routines",
         tenant_id=str(tenant_id),
-        degraded=degraded,
+        failures=degraded,
     )
 
     _apply_public_cache_headers(response, tenant_id, "academics", is_preview, max_age=60)
